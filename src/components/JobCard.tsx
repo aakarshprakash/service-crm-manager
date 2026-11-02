@@ -8,6 +8,35 @@ import type { Job } from '@/lib/types';
 
 const OPEN = ['open', 'pending'];
 
+/** Follow-up colour for an open call's age: green, then amber at 3 days, orange at 7 and red at 14. */
+function ageTone(days: number) {
+  if (days <= 2) return { fg: colors.green, bg: colors.greenSoft };
+  if (days <= 6) return { fg: colors.amber, bg: colors.amberSoft };
+  if (days <= 13) return { fg: colors.orange, bg: colors.orangeSoft };
+  return { fg: colors.red, bg: colors.redSoft };
+}
+
+/** A call's age, coloured for follow-up. Closed calls have stopped ageing, so nothing is shown for them. */
+export function AgeBadge({ job }: { job: Job }) {
+  if (job.call_age_days == null || ['completed', 'cancelled'].includes(job.status)) return null;
+  const tone = ageTone(job.call_age_days);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: tone.bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+      <Icon name="time-outline" size={12} color={tone.fg} />
+      <Text style={{ fontSize: 12, fontWeight: '600', color: tone.fg }}>{job.call_age_days}d old</Text>
+    </View>
+  );
+}
+
+export function PartPendingBadge() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.violetSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+      <Icon name="cube-outline" size={12} color={colors.violet} />
+      <Text style={{ fontSize: 12, fontWeight: '600', color: colors.violet }}>Part pending</Text>
+    </View>
+  );
+}
+
 /** One job in a list: call ID, customer, complaint, technician and visit time. */
 export function JobCard({ job }: { job: Job }) {
   const product = [job.customer_product?.product?.brand?.name, job.customer_product?.product?.model_name].filter(Boolean).join(' ');
@@ -29,10 +58,16 @@ export function JobCard({ job }: { job: Job }) {
         {job.customer?.name}
         {job.customer?.city ? <Text style={{ fontWeight: '400', color: colors.muted }}> · {job.customer.city}</Text> : null}
       </Text>
-      {(job.complaint_type?.name || product || job.complaint_details) && (
+      {(job.summary || job.complaint_type?.name || product || job.complaint_details) && (
         <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
-          {[job.complaint_type?.name, product].filter(Boolean).join(' · ') || job.complaint_details}
+          {job.summary ?? ([job.complaint_type?.name, product].filter(Boolean).join(' · ') || job.complaint_details)}
         </Text>
+      )}
+      {(job.part_pending || !['completed', 'cancelled'].includes(job.status)) && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <AgeBadge job={job} />
+          {job.part_pending && <PartPendingBadge />}
+        </View>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>

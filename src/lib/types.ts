@@ -61,6 +61,8 @@ export interface Customer {
 
 export interface CustomerProduct {
   id: number;
+  product_id?: number | null;
+  dealer_id?: number | null;
   serial_no: string | null;
   outdoor_serial_no: string | null;
   purchase_date: string | null;
@@ -146,6 +148,8 @@ export interface Invoice {
   total_service_charge: number;
   total_spare_charge: number;
   discount_amount: number;
+  gst_rate: number;
+  gst_amount: number;
   total_amount: number;
   paid_amount: number;
   balance_amount: number;
@@ -170,6 +174,11 @@ export interface Job {
   scheduled_at: string | null;
   assigned_technician_id: number | null;
   complaint_details: string | null;
+  summary: string | null;
+  product_category: string | null;
+  part_pending: boolean;
+  part_pending_details: string | null;
+  part_pending_at: string | null;
   cancel_reason: string | null;
   created_at: string;
   call_age_days: number | null;
@@ -278,6 +287,9 @@ export interface StockRow {
 
 export interface Lookups {
   branches: Named[];
+  categories: Named[];
+  dealers: Named[];
+  products: { id: number; model_name: string; brand?: Named | null; category?: Named | null }[];
   complaint_types: Named[];
   complaint_summaries: { id: number; name: string; complaint_type_id: number | null }[];
   service_locations: { id: number; name: string; city: string | null; pincodes: string | null }[];
@@ -291,6 +303,7 @@ export interface Dashboard {
     overdue: number;
     created_this_month: number;
     trend: { date: string; created: number; completed: number }[];
+    part_pending: number;
   };
   revenue: { collected_this_month: number; by_method: Record<string, number>; outstanding: number; credit_outstanding: number; invoiced_this_month: number };
   technicians: {

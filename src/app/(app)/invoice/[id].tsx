@@ -88,6 +88,7 @@ export default function InvoiceDetail() {
           <Row k="Service charge" v={money(inv.total_service_charge)} />
           <Row k="Spare charge" v={money(inv.total_spare_charge)} />
           {inv.discount_amount > 0 && <Row k="Discount" v={`− ${money(inv.discount_amount)}`} />}
+          {inv.gst_amount > 0 && <Row k={`GST (${inv.gst_rate}%)`} v={money(inv.gst_amount)} />}
           <Row k="Total" v={money(inv.total_amount)} strong />
         </Card>
 

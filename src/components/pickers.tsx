@@ -4,7 +4,7 @@ import RNDateTimePicker, { DateTimePickerAndroid } from '@react-native-community
 import { Text } from './Text';
 import { Button, Field, Icon, Input, Sheet, styles as ui, type IconName } from './ui';
 import { colors, radius } from './theme';
-import { dateTime } from '@/lib/format';
+import { date, dateTime } from '@/lib/format';
 
 /** Looks like an input; opens a picker instead of the keyboard. */
 export function PickerField({ label, value, placeholder = 'Select…', onPress, error, hint, icon = 'chevron-down', required, disabled }: {
@@ -84,6 +84,31 @@ const at = (base: Date, days: number, h: number, m = 0) => {
   d.setHours(h, m, 0, 0);
   return d;
 };
+
+/** A calendar date as YYYY-MM-DD, for things like purchase date and warranty expiry. */
+export function DateField({ label, value, onChange, error, maxToday }: { label: string; value: string; onChange: (v: string) => void; error?: string; maxToday?: boolean }) {
+  const [iosOpen, setIosOpen] = useState(false);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const current = value ? new Date(`${value}T00:00:00`) : new Date();
+  const pick = () => {
+    if (Platform.OS !== 'android') {
+      setIosOpen(true);
+      return;
+    }
+    DateTimePickerAndroid.open({ value: current, mode: 'date', maximumDate: maxToday ? new Date() : undefined, onChange: (e, d) => { if (e.type === 'set' && d) onChange(iso(d)); } });
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <PickerField label={label} error={error} value={value ? date(value) : null} placeholder="Pick a date" icon="calendar-outline" onPress={pick} />
+      {!!value && <Chip label="Clear" onPress={() => onChange('')} />}
+      {iosOpen && Platform.OS !== 'android' && (
+        <Sheet open onClose={() => setIosOpen(false)} title={label} footer={<Button title="Done" style={{ flex: 1 }} onPress={() => setIosOpen(false)} />}>
+          <RNDateTimePicker value={current} mode="date" display="inline" maximumDate={maxToday ? new Date() : undefined} onValueChange={(_e, d) => onChange(iso(d))} />
+        </Sheet>
+      )}
+    </View>
+  );
+}
 
 /** Date + time for a visit: quick chips (today / tomorrow) or the system pickers. */
 export function DateTimeField({ label, value, onChange, error, required, allowClear }: { label: string; value: Date | null; onChange: (d: Date | null) => void; error?: string; required?: boolean; allowClear?: boolean }) {

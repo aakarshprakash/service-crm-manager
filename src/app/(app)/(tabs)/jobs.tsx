@@ -12,13 +12,14 @@ import { Empty, ErrorView, Icon, Input, Loading } from '@/components/ui';
 import { Text } from '@/components/Text';
 import { colors } from '@/components/theme';
 
-type View_ = 'active' | 'today' | 'overdue' | 'unassigned' | JobStatus;
+type View_ = 'active' | 'today' | 'overdue' | 'unassigned' | 'part_pending' | JobStatus;
 
 const VIEWS: { value: View_; label: string }[] = [
   { value: 'active', label: 'Active' },
   { value: 'today', label: 'Today' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'unassigned', label: 'Unassigned' },
+  { value: 'part_pending', label: 'Part pending' },
   { value: 'open', label: 'Open' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'pending', label: 'Pending' },
@@ -36,6 +37,8 @@ function params(view: View_): Record<string, string> {
       return { overdue: '1', sort: 'scheduled' };
     case 'unassigned':
       return { technician_id: 'unassigned', status: 'open,pending', sort: 'oldest' };
+    case 'part_pending':
+      return { part_pending: '1', sort: 'oldest' };
     default:
       return { status: view };
   }

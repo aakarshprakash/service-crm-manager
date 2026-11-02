@@ -10,11 +10,12 @@ import type { Job } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Row, Screen, Sheet, type IconName } from '@/components/ui';
 import { DateTimeField, SelectSheet, PickerField } from '@/components/pickers';
+import { AgeBadge, PartPendingBadge } from '@/components/JobCard';
 import { PhotoGrid, VoiceNoteList } from '@/components/media';
 import { toast } from '@/components/toast';
 import { colors, radius } from '@/components/theme';
 
-type Dialog = 'assign' | 'reschedule' | 'cancel' | 'followup' | null;
+type Dialog = 'assign' | 'reschedule' | 'cancel' | 'followup' | 'part' | null;
 
 export default function JobDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,6 +43,8 @@ export default function JobDetail() {
             <Badge text={job.status} />
             <Badge text={job.priority} />
             {job.call_type === 'portal' && <Badge text="Customer portal" tone="verified" />}
+            <AgeBadge job={job} />
+            {job.part_pending && <PartPendingBadge />}
           </View>
           <Muted>
             Logged {relative(job.created_at)} by {job.creator?.name ?? 'customer portal'} · {job.call_age_days ?? 0} day(s) old
@@ -53,6 +56,12 @@ export default function JobDetail() {
             <Button title={job.technician ? 'Reassign' : 'Assign'} icon="person-add-outline" style={{ flex: 1 }} onPress={() => setDialog('assign')} />
             <Button title="Reschedule" icon="calendar-outline" variant="secondary" style={{ flex: 1 }} onPress={() => setDialog('reschedule')} />
           </View>
+        )}
+
+        {job.part_pending ? (
+          <PartPendingNote job={job} canManage={manage} onChange={() => setDialog('part')} />
+        ) : (
+          manage && <Button title="Mark part pending" icon="cube-outline" variant="secondary" onPress={() => setDialog('part')} />
         )}
 
         <Card title="Customer">
@@ -79,8 +88,10 @@ export default function JobDetail() {
         </Card>
 
         <Card title="Complaint">
+          {job.summary ? <Text style={{ color: colors.text, fontWeight: '700', marginBottom: 8 }}>{job.summary}</Text> : null}
           <Row k="Type" v={job.complaint_type?.name ?? '–'} />
           {job.complaint_summary && <Row k="Summary" v={job.complaint_summary.name} />}
+          {job.product_category && <Row k="Product category" v={job.product_category} />}
           <Row k="Call type" v={label(job.call_type)} />
           {job.service_location && <Row k="Location" v={job.service_location.name} />}
           {job.branch && <Row k="Branch" v={job.branch.name} />}
@@ -216,6 +227,7 @@ export default function JobDetail() {
       {dialog === 'reschedule' && <RescheduleSheet job={job} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelSheet job={job} onClose={() => setDialog(null)} />}
       {dialog === 'followup' && <FollowUpSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'part' && <PartPendingSheet job={job} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -320,6 +332,41 @@ function RescheduleSheet({ job, onClose }: { job: Job; onClose: () => void }) {
       <DateTimeField label="New date & time" required value={when} onChange={setWhen} error={fieldError(m.error, 'scheduled_at')} />
       <Field label="Reason">
         <Input value={reason} onChangeText={setReason} placeholder="e.g. Customer asked for an evening slot" maxLength={300} />
+      </Field>
+    </Sheet>
+  );
+}
+
+function PartPendingNote({ job, canManage, onChange }: { job: Job; canManage: boolean; onChange: () => void }) {
+  const m = useApiMutation(() => api.post(`/jobs/${job.id}/part-pending`, { part_pending: false }), { invalidate: invalidate(job) });
+  return (
+    <View style={{ gap: 10, backgroundColor: colors.violetSoft, borderRadius: radius.md, padding: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Icon name="cube-outline" color={colors.violet} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.text, fontWeight: '700' }}>Waiting for a part</Text>
+          <Text style={{ color: colors.text }}>{job.part_pending_details}</Text>
+          <Muted style={{ fontSize: 12 }}>Since {dateTime(job.part_pending_at)}</Muted>
+        </View>
+      </View>
+      {canManage && (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button title="Change" size="sm" variant="ghost" onPress={onChange} style={{ flex: 1 }} />
+          <Button title="Part received" size="sm" variant="secondary" icon="checkmark" loading={m.isPending} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function PartPendingSheet({ job, onClose }: { job: Job; onClose: () => void }) {
+  const [details, setDetails] = useState(job.part_pending_details ?? '');
+  const m = useApiMutation(() => api.post(`/jobs/${job.id}/part-pending`, { part_pending: true, details }), { invalidate: invalidate(job), toastValidation: false, onSuccess: onClose });
+  return (
+    <Sheet open onClose={onClose} title="Mark part pending" footer={<Button title="Save" loading={m.isPending} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
+      <Muted>The assigned technician is told, and the job is flagged until the part is marked received.</Muted>
+      <Field label="Which part is needed?" required error={fieldError(m.error, 'details')}>
+        <Input value={details} onChangeText={setDetails} placeholder="e.g. Compressor relay" maxLength={500} />
       </Field>
     </Sheet>
   );
