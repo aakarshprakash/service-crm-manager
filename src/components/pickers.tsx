@@ -35,23 +35,41 @@ export interface Option<T extends string | number> {
   tone?: string;
 }
 
-/** Bottom sheet list to choose one option, with search for long lists. */
-export function SelectSheet<T extends string | number>({ open, title, options, value, onSelect, onClose, emptyText = 'Nothing to choose from.' }: {
+/**
+ * Bottom sheet list to choose one option, with search for long lists.
+ * `onCreate`: offers "Add “…”" for what was typed when nothing matches it exactly (e.g. a new brand).
+ */
+export function SelectSheet<T extends string | number>({ open, title, options, value, onSelect, onClose, emptyText = 'Nothing to choose from.', onCreate, createLabel = (t) => `Add “${t}”` }: {
   open: boolean; title: string; options: Option<T>[]; value?: T | null; onSelect: (v: T) => void; onClose: () => void; emptyText?: string;
+  onCreate?: (name: string) => Promise<void> | void; createLabel?: (text: string) => string;
 }) {
   const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
   const shown = useMemo(() => {
     const s = search.trim().toLowerCase();
     return s ? options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(s)) : options;
   }, [options, search]);
+  const typed = search.trim();
+  const canCreate = !!onCreate && !!typed && !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
+  const create = async () => {
+    setCreating(true);
+    try {
+      await onCreate?.(typed);
+      setSearch('');
+      onClose();
+    } finally {
+      setCreating(false);
+    }
+  };
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {options.length > 8 && <Input value={search} onChangeText={setSearch} placeholder="Search…" autoCorrect={false} />}
+      {(options.length > 8 || onCreate) && <Input value={search} onChangeText={setSearch} placeholder={onCreate ? 'Search or type a new one…' : 'Search…'} autoCorrect={false} />}
+      {canCreate && <Button title={createLabel(typed)} icon="add" variant="secondary" loading={creating} onPress={create} />}
       <FlatList
         scrollEnabled={false}
         data={shown}
         keyExtractor={(o) => String(o.value)}
-        ListEmptyComponent={<Text style={{ color: colors.muted, textAlign: 'center', padding: 16 }}>{emptyText}</Text>}
+        ListEmptyComponent={canCreate ? null : <Text style={{ color: colors.muted, textAlign: 'center', padding: 16 }}>{emptyText}</Text>}
         renderItem={({ item: o }) => {
           const on = o.value === value;
           return (

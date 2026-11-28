@@ -73,7 +73,7 @@ export default function Login() {
             )}
             {error && !loginError && !error.field('password') && !error.field('company') && <Text style={{ color: colors.red }}>{error.message}</Text>}
             <Button title="Sign in" size="lg" loading={busy} disabled={!form.login || !form.password} onPress={submit} />
-            <Muted style={{ fontSize: 12, textAlign: 'center' }}>For admins, coordinators and accountants. Technicians use the Servon Technician app.</Muted>
+            <Muted style={{ fontSize: 12, textAlign: 'center' }}>For office staff: admins, coordinators, accounts, HR, stores and the call centre. Technicians use the Servon Technician app.</Muted>
           </View>
 
           <View style={{ alignItems: 'center', gap: 4 }}>
