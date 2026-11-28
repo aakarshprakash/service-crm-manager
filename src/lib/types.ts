@@ -1,6 +1,6 @@
 /** API shapes used by the manager app (subset of the web app's types). */
 
-export type JobStatus = 'open' | 'in_progress' | 'pending' | 'completed' | 'cancelled';
+export type JobStatus = 'open' | 'in_progress' | 'pending' | 'part_pending' | 'cancel_requested' | 'completed' | 'cancelled';
 export type Priority = 'low' | 'medium' | 'high';
 export type PaymentMethod = 'cash' | 'upi' | 'cheque' | 'bank_transfer' | 'credit' | 'online';
 
@@ -171,6 +171,14 @@ export interface Job {
   assigned_technician_id: number | null;
   complaint_details: string | null;
   cancel_reason: string | null;
+  /** A technician asked to cancel (status cancel_requested): who and when. */
+  cancel_requested_at?: string | null;
+  cancel_requester?: Named | null;
+  /** Left pending after a visit: the technician needs approval before going back. */
+  needs_resume_approval?: boolean;
+  resume_requested_at?: string | null;
+  resume_request_note?: string | null;
+  part_pending_note?: string | null;
   created_at: string;
   call_age_days: number | null;
   customer?: Customer;
@@ -281,6 +289,7 @@ export interface Lookups {
   complaint_types: Named[];
   complaint_summaries: { id: number; name: string; complaint_type_id: number | null }[];
   service_locations: { id: number; name: string; city: string | null; pincodes: string | null }[];
+  leave_types?: LeaveType[];
 }
 
 export interface Dashboard {
@@ -325,4 +334,56 @@ export interface PunchState {
   punch_status: 'in' | 'out';
   punched_at: string | null;
   attendance: PunchRules;
+}
+
+export interface LeaveType {
+  id: number;
+  name: string;
+  code: string | null;
+  annual_quota: number;
+  is_paid: boolean;
+}
+
+export interface LeaveBalance {
+  leave_type: { id: number; name: string; code: string | null; is_paid: boolean };
+  quota: number;
+  used: number;
+  pending: number;
+  remaining: number | null;
+}
+
+export type DayStatus = 'present' | 'half_day' | 'absent' | 'leave' | 'unpaid_leave' | 'holiday' | 'weekly_off' | 'not_joined' | 'future';
+
+export interface AttendanceDay {
+  date: string;
+  status: DayStatus;
+  code: string;
+  in: string | null;
+  out: string | null;
+  minutes: number;
+  outside: boolean;
+  leave_type?: string | null;
+  holiday?: string | null;
+  note?: string | null;
+  late_minutes?: number;
+}
+
+export interface AttendanceSummary {
+  present: number;
+  half_days: number;
+  absent: number;
+  paid_leave: number;
+  unpaid_leave: number;
+  holidays: number;
+  weekly_offs: number;
+  minutes: number;
+  late_days?: number;
+}
+
+export interface Payslip {
+  id: number;
+  present_days: number;
+  lop_days: number;
+  net_pay: number;
+  run?: { id: number; month: string; status: string; paid_at: string | null };
 }

@@ -8,13 +8,13 @@ Servon Manager is a **plan add-on**: a company can use it only when its subscrip
 
 | Tab | Features |
 | --- | --- |
-| **Home** | Needs-attention list (overdue, unassigned, approvals waiting, low stock), job status tiles, last 14 days logged vs completed, collections this month by method, outstanding and credit, technician leaderboard |
-| **Jobs** | Active / Today / Overdue / Unassigned / by status, search, filter by technician, infinite scroll, **New job** button |
-| **Job** | Customer call / WhatsApp / map, ask the customer to share their location, complaint and product, **assign / reassign / auto-assign**, **reschedule**, **cancel**, **follow-up call**, visits with parts, **photos** (full screen), **voice notes** (play), **signature**, invoice, feedback, history |
+| **Home** | **Punch in / out** (on duty since, the company’s geofence rule and shift), needs-attention list (overdue, unassigned, approvals waiting, low stock), job status tiles, last 14 days logged vs completed, collections this month by method, outstanding and credit, technician leaderboard |
+| **Jobs** | Active / Today / Overdue / Unassigned / by status (including part pending and cancel requests), search, filter by technician, infinite scroll, **New job** button |
+| **Job** | **Decide a technician’s cancel request or request to go back to a pending job**, customer call / WhatsApp / map, ask the customer to share their location, complaint and product, **assign / reassign / auto-assign**, **reschedule**, **cancel**, **follow-up call**, visits with parts, **photos** (full screen), **voice notes** (play), **signature**, invoice, feedback, history |
 | **New job** | Find a customer (or add one), product, complaint type and summary, priority, visit time (quick chips or date + time picker), service location from PIN code, technician or auto-assign |
-| **Approvals** | **Expense claims** with the receipt photo (approve – choose how own-money claims were paid back – or reject with a reason), **leave** requests, **cash close** verification and deposits. Each role sees only the queues it can act on; the tab shows how many are waiting |
+| **Approvals** | **Job requests** (technicians asking to cancel a job or go back to one left pending: approve or reject with a reason), **expense claims** with the receipt photo (approve – choose how own-money claims were paid back – or reject with a reason), **leave** requests, **cash close** verification and deposits. Each role sees only the queues it can act on; the tab shows how many are waiting |
 | **Money** | Invoices due / all / paid / on credit / walk-in with totals, search; invoice detail with **record payment**, share pay link, send reminder, PDF |
-| **More** | Customers (search, history, start a job), stock (low stock), team today (attendance, on duty, last punch location, call), notifications, push test, sign out |
+| **More** | **My attendance & leave** (punch, month calendar, leave balances, apply / cancel leave, payslip PDFs), customers (search, history, start a job), stock (low stock), team today (attendance, on duty, last punch location, call), notifications, push test, sign out |
 
 What a role sees follows the same abilities as the API (`abilities` in the profile): e.g. an accountant has no Assign button and no leave queue; a coordinator has no cash or expense approvals.
 
@@ -66,7 +66,7 @@ cd /s/service-crm-manager/android && ./gradlew assembleRelease -PreactNativeArch
 
 ## Versioning
 
-`1.1.1` (versionCode 3). The API can ask for an update by returning `min_manager_version` from `GET /api/v1/version`. Bump `version` and `versionCode` for every new APK.
+`1.2.0` (versionCode 4). The API can ask for an update by returning `min_manager_version` from `GET /api/v1/version`. Bump `version` and `versionCode` for every new APK.
 
 ## Build on expo.dev (EAS) and over-the-air updates (since 1.1.1)
 

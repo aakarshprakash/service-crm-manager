@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { api, type Paginated } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useApprovalCounts, useApprovalKinds, type ApprovalKind } from '@/lib/approvals';
+import { useApprovalCounts, useApprovalKinds, useJobRequests, type ApprovalKind } from '@/lib/approvals';
+import { JobDecision } from '@/components/JobDecision';
 import { fieldError, useApiMutation } from '@/lib/hooks';
 import { date, money, num, relative } from '@/lib/format';
 import type { CashClose, ExpenseClaim, LeaveRequest } from '@/lib/types';
@@ -13,7 +14,8 @@ import { Badge, Button, Empty, ErrorView, Field, Icon, Input, Loading, Muted, Se
 import { Chip } from '@/components/pickers';
 import { colors, radius, shadow } from '@/components/theme';
 
-const TITLE: Record<ApprovalKind, string> = { claims: 'Expenses', leave: 'Leave', cash: 'Cash close' };
+const TITLE: Record<ApprovalKind, string> = { jobs: 'Jobs', claims: 'Expenses', leave: 'Leave', cash: 'Cash' };
+const HEADING: Record<ApprovalKind, string> = { jobs: 'Job requests', claims: 'Expense claims', leave: 'Leave requests', cash: 'Cash closes' };
 
 export default function Approvals() {
   const kinds = useApprovalKinds();
@@ -26,7 +28,7 @@ export default function Approvals() {
     if (p.tab && kinds.includes(p.tab as ApprovalKind)) setKind(p.tab as ApprovalKind);
   }, [p.tab, p.at, kinds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!kinds.length) return <Empty icon="lock-closed-outline" title="Nothing to approve" message="Your role doesn’t approve expenses, leave or cash." />;
+  if (!kinds.length) return <Empty icon="lock-closed-outline" title="Nothing to approve" message="Your role doesn’t approve job requests, expenses, leave or cash." />;
 
   return (
     <View style={{ flex: 1 }}>
@@ -34,13 +36,16 @@ export default function Approvals() {
         {kinds.length > 1 ? (
           <Segmented value={kind} onChange={setKind} options={kinds.map((k) => ({ value: k, label: TITLE[k], count: counts[k] || undefined }))} />
         ) : (
-          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, paddingHorizontal: 4 }}>{kind === 'leave' ? 'Leave requests' : kind === 'claims' ? 'Expense claims' : 'Cash closes'}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, paddingHorizontal: 4 }}>{HEADING[kind]}</Text>
         )}
+        {kind !== 'jobs' && (
         <View style={{ flexDirection: 'row', gap: 6, paddingBottom: 4 }}>
           <Chip label="Waiting" on={!done} onPress={() => setDone(false)} count={counts[kind]} />
           <Chip label="Decided" on={done} onPress={() => setDone(true)} />
         </View>
+        )}
       </View>
+      {kind === 'jobs' && <JobRequests />}
       {kind === 'claims' && <Claims done={done} />}
       {kind === 'leave' && <Leave done={done} />}
       {kind === 'cash' && <Cash done={done} />}
@@ -80,6 +85,37 @@ function Item({ children, onPress }: { children: React.ReactNode; onPress?: () =
     <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [{ backgroundColor: '#fff', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 6, ...shadow }, pressed && { opacity: 0.85 }]}>
       {children}
     </Pressable>
+  );
+}
+
+/* ---------------- Job requests (cancel / resume) ---------------- */
+
+function JobRequests() {
+  const q = useJobRequests();
+  if (q.isLoading) return <Loading />;
+  if (q.error && !q.data) return <ErrorView error={q.error} onRetry={q.refetch} />;
+  return (
+    <FlatList
+      data={q.data ?? []}
+      keyExtractor={(j) => String(j.id)}
+      contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 32 }}
+      refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={q.refetch} colors={[colors.brand]} />}
+      ListEmptyComponent={<Empty icon="checkmark-done-circle-outline" title="No job requests waiting" message="Technicians’ requests to cancel a job or go back to a pending one show up here." />}
+      renderItem={({ item: j }) => (
+        <Item onPress={() => router.push(`/job/${j.id}`)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>{j.crm_call_id}</Text>
+            <Badge text={j.status} />
+            <View style={{ flex: 1 }} />
+            <Icon name="chevron-forward" size={16} color={colors.faint} />
+          </View>
+          <Muted>
+            {j.customer?.name ?? 'Customer'}{j.technician ? ` · ${j.technician.name}` : ''}
+          </Muted>
+          <JobDecision job={j} />
+        </Item>
+      )}
+    />
   );
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import { time } from '@/lib/format';
@@ -10,7 +11,7 @@ import { Button, Card, Icon, Muted } from '@/components/ui';
 import { colors } from '@/components/theme';
 
 /** Punch in / out for office staff (same rules as the web header button: geo-fenced when the company turns it on). */
-export function DutyCard() {
+export function DutyCard({ link }: { link?: boolean }) {
   const qc = useQueryClient();
   const { user, refresh } = useAuth();
   const q = usePunchState(!!user);
@@ -56,6 +57,12 @@ export function DutyCard() {
           <Icon name="locate-outline" size={16} color={colors.muted} />
           <Muted style={{ flex: 1, fontSize: 12 }}>{punchRuleText(q.data.attendance)}</Muted>
         </View>
+      )}
+      {link && (
+        <Pressable onPress={() => router.push('/me')} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 10 }}>
+          <Text style={{ color: colors.brand, fontWeight: '600', fontSize: 13 }}>My attendance, leave & payslips</Text>
+          <Icon name="chevron-forward" size={14} color={colors.brand} />
+        </Pressable>
       )}
       {error && (
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, backgroundColor: colors.redSoft, borderRadius: 10, padding: 12 }}>

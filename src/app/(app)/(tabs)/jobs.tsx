@@ -22,6 +22,8 @@ const VIEWS: { value: View_; label: string }[] = [
   { value: 'open', label: 'Open' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'pending', label: 'Pending' },
+  { value: 'part_pending', label: 'Part pending' },
+  { value: 'cancel_requested', label: 'Cancel requests' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
 ];
@@ -29,7 +31,7 @@ const VIEWS: { value: View_; label: string }[] = [
 function params(view: View_): Record<string, string> {
   switch (view) {
     case 'active':
-      return { status: 'open,in_progress,pending', sort: 'priority' };
+      return { status: 'open,in_progress,pending,part_pending,cancel_requested', sort: 'priority' };
     case 'today':
       return { today: '1', sort: 'scheduled' };
     case 'overdue':
@@ -72,7 +74,7 @@ export default function Jobs() {
   const total = list.data?.pages[0]?.meta.total;
   const techName = techs.data?.find((t) => t.id === tech)?.name;
   const c = counts.data;
-  const countFor = (v: View_) => (c ? (v === 'active' ? c.open + c.in_progress + c.pending : (c as Record<string, number>)[v]) : undefined);
+  const countFor = (v: View_) => (c ? (v === 'active' ? c.open + c.in_progress + c.pending + (c.part_pending ?? 0) + (c.cancel_requested ?? 0) : (c as Record<string, number>)[v]) : undefined);
 
   return (
     <View style={{ flex: 1 }}>
@@ -95,7 +97,7 @@ export default function Jobs() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16, paddingBottom: 10 }}>
           {tech && <Chip label={`${techName ?? 'Technician'} ✕`} on onPress={() => setTech(null)} tone={colors.violet} />}
           {VIEWS.map((v) => (
-            <Chip key={v.value} label={v.label} on={view === v.value} onPress={() => setView(v.value)} count={['active', 'open', 'in_progress', 'pending'].includes(v.value) ? countFor(v.value) : undefined} />
+            <Chip key={v.value} label={v.label} on={view === v.value} onPress={() => setView(v.value)} count={['active', 'open', 'in_progress', 'pending', 'part_pending', 'cancel_requested'].includes(v.value) ? countFor(v.value) : undefined} />
           ))}
         </ScrollView>
       </View>

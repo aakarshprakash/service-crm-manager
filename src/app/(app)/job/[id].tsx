@@ -10,6 +10,7 @@ import type { Job } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Row, Screen, Sheet, type IconName } from '@/components/ui';
 import { DateTimeField, SelectSheet, PickerField } from '@/components/pickers';
+import { JobDecision } from '@/components/JobDecision';
 import { PhotoGrid, VoiceNoteList } from '@/components/media';
 import { toast } from '@/components/toast';
 import { colors, radius } from '@/components/theme';
@@ -27,7 +28,8 @@ export default function JobDetail() {
   if (!job) return <ErrorView error={q.error} onRetry={q.refetch} />;
 
   const final = ['completed', 'cancelled'].includes(job.status);
-  const manage = can('jobs.manage') && !final;
+  // While a cancel request waits for a decision the job is frozen, as on the web.
+  const manage = can('jobs.manage') && !final && job.status !== 'cancel_requested';
   const c = job.customer;
   const photos = job.images?.filter((i) => i.type !== 'signature') ?? [];
   const product = [job.customer_product?.product?.brand?.name, job.customer_product?.product?.model_name].filter(Boolean).join(' ');
@@ -47,6 +49,8 @@ export default function JobDetail() {
             Logged {relative(job.created_at)} by {job.creator?.name ?? 'customer portal'} · {job.call_age_days ?? 0} day(s) old
           </Muted>
         </View>
+
+        <JobDecision job={job} />
 
         {manage && (
           <View style={{ flexDirection: 'row', gap: 8 }}>

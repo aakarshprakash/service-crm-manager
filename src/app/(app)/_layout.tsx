@@ -37,6 +37,7 @@ export default function AppLayout() {
       <Stack.Screen name="stock" options={{ title: 'Stock' }} />
       <Stack.Screen name="team" options={{ title: 'Team today' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+      <Stack.Screen name="me" options={{ title: 'My attendance & leave' }} />
     </Stack>
   );
 }
