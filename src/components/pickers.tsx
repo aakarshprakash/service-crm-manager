@@ -4,7 +4,7 @@ import RNDateTimePicker, { DateTimePickerAndroid } from '@react-native-community
 import { Text } from './Text';
 import { Button, Field, Icon, Input, Sheet, styles as ui, type IconName } from './ui';
 import { colors, radius } from './theme';
-import { dateTime } from '@/lib/format';
+import { date, dateTime } from '@/lib/format';
 
 /** Looks like an input; opens a picker instead of the keyboard. */
 export function PickerField({ label, value, placeholder = 'Select…', onPress, error, hint, icon = 'chevron-down', required, disabled }: {
@@ -158,5 +158,34 @@ export function Chip({ label, on, onPress, count, tone = colors.brand }: { label
         </View>
       )}
     </Pressable>
+  );
+}
+
+/** Local calendar date as YYYY-MM-DD (what the API's date fields take). */
+export function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** A date only (no time), held as YYYY-MM-DD. */
+export function DateField({ label, value, onChange, min, error, required }: { label: string; value: string; onChange: (v: string) => void; min?: string; error?: string; required?: boolean }) {
+  const [iosOpen, setIosOpen] = useState(false);
+  const current = value ? new Date(`${value}T00:00:00`) : new Date();
+  const minimumDate = min ? new Date(`${min}T00:00:00`) : undefined;
+  const pick = () => {
+    if (Platform.OS !== 'android') {
+      setIosOpen(true);
+      return;
+    }
+    DateTimePickerAndroid.open({ value: current, mode: 'date', minimumDate, onChange: (e, d) => e.type === 'set' && d && onChange(ymd(d)) });
+  };
+  return (
+    <>
+      <PickerField label={label} required={required} error={error} value={value ? date(value) : null} placeholder="Pick a date" icon="calendar-outline" onPress={pick} />
+      {iosOpen && Platform.OS !== 'android' && (
+        <Sheet open onClose={() => setIosOpen(false)} title={label} footer={<Button title="Done" style={{ flex: 1 }} onPress={() => setIosOpen(false)} />}>
+          <RNDateTimePicker value={current} mode="date" display="inline" minimumDate={minimumDate} onValueChange={(_e, d) => onChange(ymd(d))} />
+        </Sheet>
+      )}
+    </>
   );
 }

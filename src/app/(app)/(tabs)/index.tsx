@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { useApprovalCounts } from '@/lib/approvals';
 import { METHOD_LABEL, money, moneyShort } from '@/lib/format';
 import type { Dashboard } from '@/lib/types';
+import { DutyCard } from '@/components/DutyCard';
 import { Text } from '@/components/Text';
 import { Card, ErrorView, Icon, ListRow, Loading, Muted, Screen, StatTile, type IconName } from '@/components/ui';
 import { colors, radius } from '@/components/theme';
@@ -38,6 +39,8 @@ export default function Home() {
           {user?.role_label} · {user?.tenant?.name}
         </Muted>
       </View>
+
+      {can('punch') && <DutyCard link={can('self.service')} />}
 
       {can('jobs.manage') && (
         <Pressable
@@ -132,7 +135,7 @@ function Attention({ d, approvals, canStock }: { d: Dashboard; approvals: number
   const items: { icon: IconName; title: string; detail: string; tone: string; onPress: () => void }[] = [];
   if (d.jobs.overdue) items.push({ icon: 'alarm-outline', title: `${d.jobs.overdue} overdue job${d.jobs.overdue > 1 ? 's' : ''}`, detail: 'Visit date has passed', tone: colors.red, onPress: () => router.push({ pathname: '/jobs', params: { status: 'overdue', at: String(Date.now()) } }) });
   if (d.jobs.unassigned) items.push({ icon: 'person-add-outline', title: `${d.jobs.unassigned} unassigned`, detail: 'Waiting for a technician', tone: colors.amber, onPress: () => router.push({ pathname: '/jobs', params: { status: 'unassigned', at: String(Date.now()) } }) });
-  if (approvals) items.push({ icon: 'checkmark-done-outline', title: `${approvals} waiting for approval`, detail: 'Expenses, leave and cash', tone: colors.brand, onPress: () => router.push({ pathname: '/approvals', params: { at: String(Date.now()) } }) });
+  if (approvals) items.push({ icon: 'checkmark-done-outline', title: `${approvals} waiting for approval`, detail: 'Job requests, expenses, leave and cash', tone: colors.brand, onPress: () => router.push({ pathname: '/approvals', params: { at: String(Date.now()) } }) });
   if (canStock && d.inventory.low_stock_count) items.push({ icon: 'cube-outline', title: `${d.inventory.low_stock_count} item${d.inventory.low_stock_count > 1 ? 's' : ''} low on stock`, detail: 'At or below reorder level', tone: colors.violet, onPress: () => router.push({ pathname: '/stock', params: { low: '1' } }) });
   if (!items.length) {
     return (
