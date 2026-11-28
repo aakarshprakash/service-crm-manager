@@ -15,6 +15,8 @@ import { PhotoGrid, VoiceNoteList } from '@/components/media';
 import { toast } from '@/components/toast';
 import { colors, radius } from '@/components/theme';
 
+const CALL_TYPE: Record<string, string> = { crm_call: 'CRM call', walk_in: 'Walk-in', referral: 'Referral', portal: 'Customer portal' };
+
 type Dialog = 'assign' | 'reschedule' | 'cancel' | 'followup' | null;
 
 export default function JobDetail() {
@@ -85,7 +87,7 @@ export default function JobDetail() {
         <Card title="Complaint">
           <Row k="Type" v={job.complaint_type?.name ?? '–'} />
           {job.complaint_summary && <Row k="Summary" v={job.complaint_summary.name} />}
-          <Row k="Call type" v={label(job.call_type)} />
+          <Row k="Call type" v={CALL_TYPE[job.call_type] ?? label(job.call_type)} />
           {job.service_location && <Row k="Location" v={job.service_location.name} />}
           {job.branch && <Row k="Branch" v={job.branch.name} />}
           {job.complaint_details ? <Text style={{ marginTop: 8, padding: 10, borderRadius: radius.sm, backgroundColor: colors.bg, color: colors.text }}>{job.complaint_details}</Text> : null}

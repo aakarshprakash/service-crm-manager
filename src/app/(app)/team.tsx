@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, type Envelope } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useStaffOptions } from '@/lib/hooks';
-import { label, time } from '@/lib/format';
+import { label } from '@/lib/format';
 import { Text } from '@/components/Text';
 import { Empty, ErrorView, Icon, Loading, Muted, StatTile } from '@/components/ui';
 import { colors, dayTone, radius } from '@/components/theme';
@@ -79,8 +79,9 @@ function Attendance() {
             </View>
             {r.day.in && (
               <Muted style={{ fontSize: 12, marginLeft: 20 }}>
-                In {time(r.day.in)}
-                {r.day.out ? ` · Out ${time(r.day.out)}` : ''}
+                {/* The register sends local times as HH:MM already. */}
+                In {r.day.in}
+                {r.day.out ? ` · Out ${r.day.out}` : ''}
                 {r.day.outside ? ' · outside site' : ''}
               </Muted>
             )}

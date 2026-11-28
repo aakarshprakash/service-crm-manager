@@ -63,7 +63,7 @@ export default function More() {
       </Card>
 
       <Card title="Push notifications">
-        <Muted>New complaints from customers, cash closes to verify, expense and leave requests, low stock and a 9:30 am summary of overdue and unassigned jobs.</Muted>
+        <Muted>New complaints from customers, technicians asking to cancel or go back to a job, cash closes to verify, expense and leave requests, low stock and a 9:30 am summary of overdue and unassigned jobs.</Muted>
         <Button title="Send a test notification" icon="notifications-outline" variant="secondary" size="sm" loading={testing} onPress={testPush} style={{ marginTop: 10, alignSelf: 'flex-start' }} />
         {getPushStatus() === 'denied' && <Text style={{ color: colors.amber, marginTop: 6, fontSize: 12 }}>Notifications are blocked in phone settings.</Text>}
       </Card>

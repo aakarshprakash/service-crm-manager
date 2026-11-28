@@ -40,6 +40,8 @@ export interface StaffOption extends Named {
   branch_id: number | null;
   punch_status: 'in' | 'out';
   phone: string | null;
+  /** Jobs assigned and not finished (technicians). */
+  open_jobs?: number;
 }
 
 export interface Customer {
@@ -61,13 +63,19 @@ export interface Customer {
 
 export interface CustomerProduct {
   id: number;
+  model_no?: string | null;
+  brand_id?: number | null;
+  category_id?: number | null;
+  dealer_id?: number | null;
   serial_no: string | null;
   outdoor_serial_no: string | null;
   purchase_date: string | null;
   warranty_type: string | null;
   warranty_expiry: string | null;
   under_warranty?: boolean;
-  product?: { id: number; model_name: string; brand?: Named | null } | null;
+  product?: { id: number; model_name: string; brand?: Named | null; category?: Named | null } | null;
+  brand?: Named | null;
+  category?: Named | null;
   dealer?: Named | null;
 }
 
@@ -290,6 +298,11 @@ export interface Lookups {
   complaint_summaries: { id: number; name: string; complaint_type_id: number | null }[];
   service_locations: { id: number; name: string; city: string | null; pincodes: string | null }[];
   leave_types?: LeaveType[];
+  brands?: Named[];
+  categories?: Named[];
+  dealers?: Named[];
+  /** Models typed on units before, to suggest. */
+  model_suggestions?: { model_no: string; brand_id: number | null }[];
 }
 
 export interface Dashboard {
