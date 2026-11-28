@@ -66,7 +66,25 @@ cd /s/service-crm-manager/android && ./gradlew assembleRelease -PreactNativeArch
 
 ## Versioning
 
-`1.0.0` (versionCode 1). The API can ask for an update by returning `min_manager_version` from `GET /api/v1/version`. Bump `version` and `versionCode` for every release.
+`1.1.1` (versionCode 3). The API can ask for an update by returning `min_manager_version` from `GET /api/v1/version`. Bump `version` and `versionCode` for every new APK.
+
+## Build on expo.dev (EAS) and over-the-air updates (since 1.1.1)
+
+EAS project: [@sysnac/servon-manager](https://expo.dev/accounts/sysnac/projects/servon-manager). Build the APK in the cloud with:
+
+```bash
+npx eas-cli@latest build -p android --profile preview
+```
+
+EAS builds are signed with the **same local keystore** as the APKs built on this PC (`credentialsSource: "local"` in `eas.json`), so the two install over each other. That needs `credentials.json` (gitignored, keystore path and passwords) in this folder.
+
+APKs built on EAS include `expo-updates`. They check the channel for their build profile (`preview` for the APK) at launch, download the update in the background and run it on the next launch. JS-only changes (screens, logic, text) go out without a new APK:
+
+```bash
+npx eas-cli@latest update --channel preview --environment preview --message "What changed"
+```
+
+`runtimeVersion` uses the `appVersion` policy: an update reaches only APKs with the same `version`. So **don't bump `version` for an OTA update**. Bump it (and `versionCode`) and build a new APK for native changes: a new native library, permissions or other native settings in `app.json`, or an Expo SDK upgrade.
 
 ## Layout
 
