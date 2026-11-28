@@ -81,8 +81,13 @@ EAS builds are signed with the **same local keystore** as the APKs built on this
 APKs built on EAS include `expo-updates`. They check the channel for their build profile (`preview` for the APK) at launch, download the update in the background and run it on the next launch. JS-only changes (screens, logic, text) go out without a new APK:
 
 ```bash
-npx eas-cli@latest update --channel preview --environment preview --message "What changed"
+npx eas-cli@latest update --channel preview --environment preview --platform android --input-dir .expo/eas-update --message "What changed"
 ```
+
+Publish from an up-to-date `main`. Two things this command guards against:
+
+- **The server address.** `eas update` builds the bundle on this PC, so without `--environment preview` it would take `EXPO_PUBLIC_API_URL` from `.env.local` (a LAN address) and every phone would stop reaching the server. The `preview` environment on expo.dev sets the live address (`https://service-crm.peoplenex.online`) and wins over `.env.local`.
+- **`dist/`.** `eas update` empties its output folder before bundling, and the default is `dist/`, where the APKs are kept. `--input-dir .expo/eas-update` bundles into the (gitignored) `.expo/` cache instead.
 
 `runtimeVersion` uses the `appVersion` policy: an update reaches only APKs with the same `version`. So **don't bump `version` for an OTA update**. Bump it (and `versionCode`) and build a new APK for native changes: a new native library, permissions or other native settings in `app.json`, or an Expo SDK upgrade.
 
