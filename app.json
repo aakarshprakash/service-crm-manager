@@ -2,7 +2,7 @@
   "expo": {
     "name": "Servon Manager",
     "slug": "servon-manager",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "scheme": "servonmanager",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,19 +14,19 @@
     },
     "android": {
       "package": "com.servon.manager",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#0B2545",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -45,6 +45,12 @@
       "typedRoutes": true
     },
     "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Servon Manager uses your location only when you punch in or out, to check you are at the office."
+        }
+      ],
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",

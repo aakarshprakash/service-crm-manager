@@ -24,7 +24,7 @@ export interface User {
   name: string;
   email: string | null;
   phone: string | null;
-  role: 'admin' | 'coordinator' | 'accountant' | 'technician';
+  role: 'admin' | 'coordinator' | 'accountant' | 'head_engineer' | 'hr_executive' | 'store_keeper' | 'service_tracker' | 'technician';
   role_label: string;
   branch_id: number | null;
   punch_status: 'in' | 'out';
@@ -311,4 +311,18 @@ export interface NotificationItem {
   data: Record<string, unknown> | null;
   read_at: string | null;
   created_at: string;
+}
+
+/** Where and how this user may punch in (GET /my/punch). */
+export interface PunchRules {
+  geofence: 'off' | 'flag' | 'enforce';
+  branch: { name: string; lat: number | null; lng: number | null; radius: number | null } | null;
+  require_location: boolean;
+  shift?: { name: string; start: string; end: string; grace_minutes: number } | null;
+}
+
+export interface PunchState {
+  punch_status: 'in' | 'out';
+  punched_at: string | null;
+  attendance: PunchRules;
 }

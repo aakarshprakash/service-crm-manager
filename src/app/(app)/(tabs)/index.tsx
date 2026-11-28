@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { useApprovalCounts } from '@/lib/approvals';
 import { METHOD_LABEL, money, moneyShort } from '@/lib/format';
 import type { Dashboard } from '@/lib/types';
+import { DutyCard } from '@/components/DutyCard';
 import { Text } from '@/components/Text';
 import { Card, ErrorView, Icon, ListRow, Loading, Muted, Screen, StatTile, type IconName } from '@/components/ui';
 import { colors, radius } from '@/components/theme';
@@ -38,6 +39,8 @@ export default function Home() {
           {user?.role_label} · {user?.tenant?.name}
         </Muted>
       </View>
+
+      {can('punch') && <DutyCard />}
 
       {can('jobs.manage') && (
         <Pressable
