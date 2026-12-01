@@ -15,7 +15,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://service-crm.peoplenex.online"
+        "EXPO_PUBLIC_API_URL": "https://ajclimatecare.servon.co.in"
       },
       "channel": "preview",
       "credentialsSource": "local"
@@ -25,7 +25,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://service-crm.peoplenex.online"
+        "EXPO_PUBLIC_API_URL": "https://ajclimatecare.servon.co.in"
       },
       "channel": "production",
       "credentialsSource": "local"
