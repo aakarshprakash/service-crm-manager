@@ -85,15 +85,18 @@ export default function Home() {
             </Muted>
           </Card>
 
-          <Card title="Collections this month">
-            <Text style={{ fontSize: 28, fontWeight: '800', color: colors.navy }}>{money(d.revenue.collected_this_month)}</Text>
-            <Muted>Invoiced {money(d.revenue.invoiced_this_month)}</Muted>
-            <MethodBars byMethod={d.revenue.by_method} />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <MiniStat label="Outstanding" value={moneyShort(d.revenue.outstanding)} tone={d.revenue.outstanding ? colors.red : colors.muted} onPress={can('invoices.view') ? () => router.push({ pathname: '/money', params: { status: 'unpaid,partial', at: String(Date.now()) } }) : undefined} />
-              <MiniStat label="On credit" value={moneyShort(d.revenue.credit_outstanding)} tone={colors.violet} onPress={can('invoices.view') ? () => router.push({ pathname: '/money', params: { status: 'unpaid,partial', credit: '1', at: String(Date.now()) } }) : undefined} />
-            </View>
-          </Card>
+          {/* Company money: the company admin only. */}
+          {user?.role === 'admin' && (
+            <Card title="Collections this month">
+              <Text style={{ fontSize: 28, fontWeight: '800', color: colors.navy }}>{money(d.revenue.collected_this_month)}</Text>
+              <Muted>Invoiced {money(d.revenue.invoiced_this_month)}</Muted>
+              <MethodBars byMethod={d.revenue.by_method} />
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+                <MiniStat label="Outstanding" value={moneyShort(d.revenue.outstanding)} tone={d.revenue.outstanding ? colors.red : colors.muted} onPress={can('invoices.view') ? () => router.push({ pathname: '/money', params: { status: 'unpaid,partial', at: String(Date.now()) } }) : undefined} />
+                <MiniStat label="On credit" value={moneyShort(d.revenue.credit_outstanding)} tone={colors.violet} onPress={can('invoices.view') ? () => router.push({ pathname: '/money', params: { status: 'unpaid,partial', credit: '1', at: String(Date.now()) } }) : undefined} />
+              </View>
+            </Card>
+          )}
 
           <Card
             title="Technicians"

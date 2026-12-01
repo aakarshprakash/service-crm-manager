@@ -49,7 +49,7 @@ const icon =
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const { can } = useAuth();
+  const { user } = useAuth();
   const kinds = useApprovalKinds();
   const counts = useApprovalCounts();
   return (
@@ -78,7 +78,8 @@ export default function TabsLayout() {
           tabBarIcon: icon('checkmark-done-circle-outline', 'checkmark-done-circle'),
         }}
       />
-      <Tabs.Screen name="money" options={{ title: 'Money', href: can('invoices.view') ? undefined : null, tabBarIcon: icon('wallet-outline', 'wallet') }} />
+      {/* Company money: the company admin only. */}
+      <Tabs.Screen name="money" options={{ title: 'Money', href: user?.role === 'admin' ? undefined : null, tabBarIcon: icon('wallet-outline', 'wallet') }} />
       <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: icon('menu-outline', 'menu') }} />
     </Tabs>
   );
