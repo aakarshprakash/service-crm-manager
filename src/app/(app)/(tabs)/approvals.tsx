@@ -152,7 +152,7 @@ function Claims({ done }: { done: boolean }) {
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Muted style={{ fontSize: 12, flex: 1 }}>
-                    {date(c.claim_date)} · {c.paid_from === 'cash_in_hand' ? 'From collected cash' : 'Own money'}
+                    {date(c.claim_date)}
                   </Muted>
                   {c.status !== 'pending' && <Badge text={c.status} />}
                 </View>
@@ -208,7 +208,6 @@ function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => vo
         <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
           {claim.category?.name} · {date(claim.claim_date)}
         </Text>
-        <Muted>{claim.paid_from === 'cash_in_hand' ? 'Paid from cash collected from customers' : 'Paid from their own money – to be reimbursed'}</Muted>
         {claim.job && (
           <Pressable onPress={() => { onClose(); router.push(`/job/${claim.job!.id}`); }}>
             <Text style={{ color: colors.brand }}>Job {claim.job.crm_call_id} ›</Text>
@@ -235,8 +234,8 @@ function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => vo
           <Segmented value={method} onChange={setMethod} options={METHODS.map((x) => ({ ...x }))} />
         </Field>
       )}
-      {action === 'approve' && claim.paid_from === 'cash_in_hand' && <Muted>Recorded as a cash expense. It was already deducted from the technician’s cash close.</Muted>}
-      {action === 'reject' && claim.cash_close_id && <Text style={{ color: colors.amber }}>This was deducted from their cash close. Rejecting adds it back to the cash they must hand over.</Text>}
+      {action === 'approve' && claim.paid_from === 'cash_in_hand' && <Muted>Booked as an expense and taken off what they hand over. If they spent more than they hold, the office owes them the rest.</Muted>}
+      {action === 'reject' && claim.paid_from === 'cash_in_hand' && <Text style={{ color: colors.amber }}>It comes off their balance: they hand over that much more, or the office owes them that much less.</Text>}
       {action && (
         <Field label={action === 'approve' ? 'Note (optional)' : 'Reason'} required={action === 'reject'} error={fieldError(m.error, 'note') ?? fieldError(m.error, 'claim')}>
           <Input value={note} onChangeText={setNote} multiline maxLength={300} autoFocus={action === 'reject'} />

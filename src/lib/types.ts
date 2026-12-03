@@ -249,6 +249,8 @@ export interface CashClose {
   total_cheque_collected: number;
   total_digital_collected: number;
   total_expenses?: number;
+  /** Paid by the office and taken in by this close. */
+  total_advances?: number;
   expected_in_hand: number;
   amount_confirmed: number;
   technician_remarks: string | null;

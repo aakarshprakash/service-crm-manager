@@ -58,13 +58,18 @@ export default function CashCloseDetail() {
           <Row k="Opening (carried forward)" v={money(c.opening_balance)} />
           <Row k="Cash collected" v={money(c.total_cash_collected)} />
           <Row k="Cheques collected" v={money(c.total_cheque_collected)} />
-          {!!c.total_expenses && <Row k="Expenses paid from cash" v={`− ${money(c.total_expenses)}`} />}
+          {!!c.total_advances && <Row k="Paid by the office" v={money(c.total_advances)} />}
+          {!!c.total_expenses && <Row k="Expenses" v={`− ${money(c.total_expenses)}`} />}
           <Row k="Expected in hand" v={money(c.expected_in_hand)} strong />
           <Row k="Declared by technician" v={money(c.amount_confirmed)} />
           {c.amount_verified !== null && <Row k="Verified count" v={money(c.amount_verified)} />}
           {c.status !== 'submitted' && <Row k="Discrepancy" v={money(c.discrepancy_amount)} vStyle={c.discrepancy_amount ? { color: colors.red, fontWeight: '700' } : undefined} />}
           <Row k="Deposited" v={money(c.total_deposited)} />
-          <Row k="Still with technician" v={money(c.closing_balance)} strong />
+          {c.closing_balance < 0 ? (
+            <Row k="Office owes the technician" v={money(-c.closing_balance)} strong vStyle={{ color: colors.amber }} />
+          ) : (
+            <Row k="Still with technician" v={money(c.closing_balance)} strong />
+          )}
           <Muted style={{ marginTop: 6, fontSize: 12 }}>UPI / bank received (no hand-over): {money(c.total_digital_collected)}</Muted>
           {c.discrepancy_remarks ? <Muted style={{ marginTop: 4 }}>Accountant: {c.discrepancy_remarks}</Muted> : null}
           {c.verifier ? <Muted style={{ marginTop: 4, fontSize: 12 }}>Verified by {c.verifier.name} · {dateTime(c.verified_at)}</Muted> : null}
