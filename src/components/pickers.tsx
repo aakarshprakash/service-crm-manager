@@ -185,23 +185,29 @@ export function ymd(d: Date): string {
 }
 
 /** A date only (no time), held as YYYY-MM-DD. */
-export function DateField({ label, value, onChange, min, error, required }: { label: string; value: string; onChange: (v: string) => void; min?: string; error?: string; required?: boolean }) {
+export function DateField({ label, value, onChange, min, max, error, hint, required, allowClear }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string; error?: string; hint?: string; required?: boolean; allowClear?: boolean }) {
   const [iosOpen, setIosOpen] = useState(false);
-  const current = value ? new Date(`${value}T00:00:00`) : new Date();
+  const current = value ? new Date(`${value}T00:00:00`) : max && max < ymd(new Date()) ? new Date(`${max}T00:00:00`) : new Date();
   const minimumDate = min ? new Date(`${min}T00:00:00`) : undefined;
+  const maximumDate = max ? new Date(`${max}T00:00:00`) : undefined;
   const pick = () => {
     if (Platform.OS !== 'android') {
       setIosOpen(true);
       return;
     }
-    DateTimePickerAndroid.open({ value: current, mode: 'date', minimumDate, onChange: (e, d) => e.type === 'set' && d && onChange(ymd(d)) });
+    DateTimePickerAndroid.open({ value: current, mode: 'date', minimumDate, maximumDate, onChange: (e, d) => e.type === 'set' && d && onChange(ymd(d)) });
   };
   return (
     <>
-      <PickerField label={label} required={required} error={error} value={value ? date(value) : null} placeholder="Pick a date" icon="calendar-outline" onPress={pick} />
+      <PickerField label={label} required={required} error={error} hint={hint} value={value ? date(value) : null} placeholder="Pick a date" icon="calendar-outline" onPress={pick} />
+      {allowClear && !!value && (
+        <Pressable onPress={() => onChange('')} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: -4 }} accessibilityRole="button" accessibilityLabel={`Clear ${label}`}>
+          <Text style={{ fontSize: 12, color: colors.muted }}>Clear date</Text>
+        </Pressable>
+      )}
       {iosOpen && Platform.OS !== 'android' && (
         <Sheet open onClose={() => setIosOpen(false)} title={label} footer={<Button title="Done" style={{ flex: 1 }} onPress={() => setIosOpen(false)} />}>
-          <RNDateTimePicker value={current} mode="date" display="inline" minimumDate={minimumDate} onValueChange={(_e, d) => onChange(ymd(d))} />
+          <RNDateTimePicker value={current} mode="date" display="inline" minimumDate={minimumDate} maximumDate={maximumDate} onValueChange={(_e, d) => onChange(ymd(d))} />
         </Sheet>
       )}
     </>

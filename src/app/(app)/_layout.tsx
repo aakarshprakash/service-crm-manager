@@ -30,8 +30,17 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="job/[id]" options={{ title: 'Job' }} />
       <Stack.Screen name="job/new" options={{ title: 'New job' }} />
+      <Stack.Screen name="job/bill/[id]" options={{ title: 'Bill job' }} />
+      <Stack.Screen name="estimate/[id]" options={{ title: 'Estimate' }} />
+      <Stack.Screen name="estimate/form" options={{ title: 'Estimate' }} />
       <Stack.Screen name="invoice/[id]" options={{ title: 'Invoice' }} />
       <Stack.Screen name="cash/[id]" options={{ title: 'Cash close' }} />
+      <Stack.Screen name="accounts/index" options={{ title: 'Accounts' }} />
+      <Stack.Screen name="accounts/dues" options={{ title: 'Customer dues' }} />
+      <Stack.Screen name="accounts/received" options={{ title: 'Money received' }} />
+      <Stack.Screen name="accounts/expenses" options={{ title: 'Expenses' }} />
+      <Stack.Screen name="accounts/profit-loss" options={{ title: 'Profit & loss' }} />
+      <Stack.Screen name="accounts/day-book" options={{ title: 'Day book' }} />
       <Stack.Screen name="customers" options={{ title: 'Customers' }} />
       <Stack.Screen name="customer/[id]" options={{ title: 'Customer' }} />
       <Stack.Screen name="stock" options={{ title: 'Stock' }} />

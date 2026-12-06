@@ -13,10 +13,11 @@ import { toast } from '@/components/toast';
 import { colors } from '@/components/theme';
 
 export default function InvoiceDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // pay=1: opened from Accounts → Record payment, so the payment form opens straight away.
+  const { id, pay } = useLocalSearchParams<{ id: string; pay?: string }>();
   const { can } = useAuth();
   const q = useQuery({ queryKey: ['invoice', id], queryFn: () => api.get<Envelope<Invoice>>(`/invoices/${id}`).then((r) => r.data) });
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState(pay === '1');
   const [pdfBusy, setPdfBusy] = useState(false);
   const remind = useApiMutation(() => api.post<{ message: string }>(`/invoices/${id}/remind`));
   if (q.isLoading) return <Loading />;
@@ -113,7 +114,7 @@ export default function InvoiceDetail() {
           )}
         </Card>
       </Screen>
-      {paying && <PaymentSheet invoice={inv} onClose={() => setPaying(false)} />}
+      {paying && due && can('payments.record') && <PaymentSheet invoice={inv} onClose={() => setPaying(false)} />}
     </>
   );
 }
@@ -129,7 +130,7 @@ function PaymentSheet({ invoice, onClose }: { invoice: Invoice; onClose: () => v
   const [form, setForm] = useState({ amount: toMajor(invoice.balance_amount), method: 'cash' as (typeof METHODS)[number]['value'], reference_no: '', remarks: '' });
   const m = useApiMutation(
     () => api.post(`/invoices/${invoice.id}/pay`, { amount: toMinor(form.amount), method: form.method, reference_no: form.reference_no || null, remarks: form.remarks || null }),
-    { invalidate: [['invoice', String(invoice.id)], ['invoices'], ['job'], ['dashboard']], toastValidation: false, onSuccess: onClose },
+    { invalidate: [['invoice', String(invoice.id)], ['invoices'], ['job'], ['dashboard'], ['books'], ['receipts']], toastValidation: false, onSuccess: onClose },
   );
   const refLabel = form.method === 'cheque' ? 'Cheque number' : form.method === 'upi' ? 'UPI transaction ref. (optional)' : 'Bank reference / UTR';
   return (

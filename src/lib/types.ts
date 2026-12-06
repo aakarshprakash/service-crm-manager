@@ -54,6 +54,7 @@ export interface Customer {
   address: string | null;
   city: string | null;
   pincode: string | null;
+  gstin?: string | null;
   lat: number | null;
   lng: number | null;
   branch_id: number | null;
@@ -84,6 +85,8 @@ export interface Usage {
   quantity: number;
   unit_price: number;
   total_price: number;
+  /** Taken from the technician's own parts rather than branch stock. */
+  from_technician_stock?: boolean;
   item?: { id: number; code: string; name: string; unit_of_measure: string };
 }
 
@@ -123,6 +126,8 @@ export interface Visit {
   technician?: Named;
   action_taken?: Named | null;
   inventory_usage?: Usage[];
+  /** The staff member who helped on this visit. */
+  assisted_staff?: Named | null;
 }
 
 export interface Payment {
@@ -167,10 +172,50 @@ export interface Invoice {
   pay_link?: string;
 }
 
+/** A part the office ordered for a job (Order part). */
+export interface JobPart {
+  id: number;
+  part_name: string;
+  status: 'to_order' | 'ordered' | 'partly_received' | 'received';
+  quantity_needed: number | null;
+  quantity_ordered: number | null;
+  quantity_received: number | null;
+  ordered_on: string | null;
+  expected_on: string | null;
+  received_on: string | null;
+  supplier: string | null;
+  reference: string | null;
+}
+
 export interface Job {
   id: number;
+  /** The company's own job number, e.g. AJ26120251. */
   crm_call_id: string;
+  /** The brand's complaint number, if any. Searchable; never the job number. */
+  external_call_id?: string | null;
   customer_id: number;
+  customer_product_id?: number | null;
+  branch_id?: number | null;
+  service_location_id?: number | null;
+  complaint_type_id?: number | null;
+  complaint_summary_id?: number | null;
+  /** Free text, searched from the Jobs list. */
+  product_category?: string | null;
+  /** Collected from the customer, usually by the technician on site. */
+  customer_satisfaction_code?: string | null;
+  feedback_taken_at?: string | null;
+  /** The staff member who marked the feedback collected. */
+  feedback_taken_by?: number | null;
+  feedback_note?: string | null;
+  feedback_taker?: Named | null;
+  feedback_pending?: boolean;
+  part_pending_at?: string | null;
+  completed_at?: string | null;
+  parts?: JobPart[];
+  /** Job list only: how many parts, how many still to order and how many not yet arrived. */
+  parts_count?: number;
+  parts_to_order_count?: number;
+  parts_waiting_count?: number;
   status: JobStatus;
   priority: Priority;
   call_type: string;
@@ -249,6 +294,8 @@ export interface CashClose {
   total_cheque_collected: number;
   total_digital_collected: number;
   total_expenses?: number;
+  /** Paid by the office and taken in by this close. */
+  total_advances?: number;
   expected_in_hand: number;
   amount_confirmed: number;
   technician_remarks: string | null;
@@ -303,6 +350,92 @@ export interface Lookups {
   dealers?: Named[];
   /** Models typed on units before, to suggest. */
   model_suggestions?: { model_no: string; brand_id: number | null }[];
+  /** From how many days an unfinished job shows amber, orange ("old") and red. */
+  job_age?: { warning: number; old: number; critical: number };
+  billing?: {
+    gst_registered: boolean;
+    gstin_valid?: boolean;
+    walkin_bills: 'gst' | 'non_gst';
+    job_bills?: 'gst' | 'non_gst' | null;
+    service_rate?: number;
+    part_rate?: number;
+    service_sac?: string;
+    estimates?: 'gst' | 'non_gst' | null;
+    estimate_prices?: 'before_gst' | 'include_gst' | null;
+    job_prices?: 'before_gst' | 'include_gst' | null;
+  };
+  signature?: { has_signature: boolean; has_stamp: boolean; on_estimates: boolean };
+  expense_categories?: Named[];
+  income_categories?: Named[];
+}
+
+export interface InventoryItem {
+  id: number;
+  code: string;
+  name: string;
+  type: string;
+  hsn_code?: string | null;
+  gst_rate?: number | string | null;
+  unit_of_measure: string;
+  unit_price: number;
+  stock_total?: number | string | null;
+}
+
+export interface EstimateItem {
+  id: number;
+  type: 'service' | 'part';
+  item_id: number | null;
+  description: string;
+  details: string | null;
+  quantity: number;
+  unit: string | null;
+  unit_price: number;
+  gst_rate: number | null;
+  hsn_code: string | null;
+  total: number;
+  item?: { id: number; code: string; name: string; unit_of_measure: string; hsn_code?: string | null } | null;
+}
+
+export type EstimateStatus = 'draft' | 'sent' | 'approved' | 'rejected';
+
+export interface Estimate {
+  id: number;
+  estimate_number: string;
+  customer_id: number;
+  customer_product_id: number | null;
+  job_id: number | null;
+  branch_id: number | null;
+  status: EstimateStatus;
+  is_expired: boolean;
+  estimate_date: string;
+  valid_until: string | null;
+  subject: string | null;
+  notes: string | null;
+  terms: string | null;
+  total_service_charge: number;
+  total_spare_charge: number;
+  discount_amount: number;
+  total_amount: number;
+  is_gst: boolean;
+  prices_include_gst: boolean;
+  show_signature: boolean;
+  customer_gstin: string | null;
+  taxable_amount: number;
+  cgst_amount: number;
+  sgst_amount: number;
+  igst_amount: number;
+  sent_at: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
+  /** Opens the PDF without signing in: what is sent to the customer. */
+  share_url?: string;
+  customer?: { id: number; name: string; phone: string; gstin?: string | null };
+  customer_product?: CustomerProduct | null;
+  job?: { id: number; crm_call_id: string; status?: JobStatus } | null;
+  creator?: Named | null;
+  decider?: Named | null;
+  items?: EstimateItem[];
 }
 
 export interface Dashboard {
@@ -399,4 +532,99 @@ export interface Payslip {
   lop_days: number;
   net_pay: number;
   run?: { id: number; month: string; status: string; paid_at: string | null };
+}
+
+/** One rupee movement in the day book: a payment received, an expense, income without a bill, a transfer. */
+export interface DayBookRow {
+  /** Already in the company's timezone: "2026-10-01 14:05", or a date only for expenses. */
+  at: string;
+  kind: string;
+  ref: string | null;
+  party: string | null;
+  details: string | null;
+  method: string;
+  in: number;
+  out: number;
+}
+
+/** Accounts home (GET /books/overview). */
+export interface AccountsOverview {
+  month: { income: number; gst: number; expense: number; net: number; income_by_source: { job: number; walk_in: number; other?: number }; expense_by_category: Record<string, number> };
+  last_month: { income: number; gst: number; expense: number; net: number };
+  balances: { cash: number; bank: number; with_technicians: number };
+  receivables: { total: number; customers: number; buckets: { d0_30: number; d31_60: number; d61_90: number; d90_plus: number } };
+  pending_cash_closes: number;
+  recent: DayBookRow[];
+  opening: { date: string | null; cash: number; bank: number };
+}
+
+export type DueBuckets = { total: number; d0_30: number; d31_60: number; d61_90: number; d90_plus: number };
+
+/** A customer who still owes money (GET /books/receivables). */
+export interface DueRow extends DueBuckets {
+  customer: { id: number | null; name: string; phone: string | null };
+  invoices: number;
+  credit: boolean;
+  oldest_days: number;
+}
+
+export interface PlLine {
+  label: string;
+  current: number;
+  previous: number;
+}
+
+/** Profit & loss for a period beside the period of the same length before it (GET /books/profit-loss). */
+export interface ProfitLoss {
+  period: { from: string; to: string };
+  previous_period: { from: string; to: string };
+  income: PlLine[];
+  expenses: PlLine[];
+  total_income: { current: number; previous: number };
+  gst: { current: number; previous: number };
+  net_income: { current: number; previous: number };
+  total_expense: { current: number; previous: number };
+  net: { current: number; previous: number };
+  margin: { current: number | null; previous: number | null };
+}
+
+export type BookMethod = 'cash' | 'upi' | 'cheque' | 'bank_transfer';
+
+export interface Expense {
+  id: number;
+  expense_date: string;
+  expense_category_id: number | null;
+  amount: number;
+  payment_method: BookMethod;
+  paid_to: string | null;
+  reference_no: string | null;
+  description: string | null;
+  branch_id: number | null;
+  user_id: number | null;
+  category?: Named | null;
+  branch?: Named | null;
+  user?: Named | null;
+}
+
+/** Money received without a bill. */
+export interface Income {
+  id: number;
+  income_date: string;
+  income_category_id: number | null;
+  amount: number;
+  payment_method: BookMethod;
+  received_from: string | null;
+  phone: string | null;
+  reference_no: string | null;
+  description: string | null;
+  branch_id: number | null;
+  user_id: number | null;
+  category?: Named | null;
+  branch?: Named | null;
+  user?: Named | null;
+}
+
+/** A payment against a bill, as the receipts list returns it (GET /payments). */
+export interface Receipt extends Payment {
+  invoice?: { id: number; invoice_number: string; customer?: Named | null } | null;
 }
