@@ -41,7 +41,7 @@ export default function NewJob() {
     call_type: 'crm_call' as 'crm_call' | 'walk_in' | 'referral',
     service_location_id: null as number | null,
     branch_id: null as number | null,
-    crm_call_id: '',
+    external_call_id: '',
     tech: null as number | null,
   });
   const [when, setWhen] = useState<Date | null>(nextHour);
@@ -166,7 +166,7 @@ export default function NewJob() {
         auto_assign: auto,
         service_location_id: form.service_location_id,
         branch_id: form.branch_id,
-        crm_call_id: form.crm_call_id.trim() || null,
+        external_call_id: form.external_call_id.trim() || null,
       });
       if (res.meta?.auto_assign && !res.meta.auto_assign.assigned) toast.info(res.message ?? 'Job created but not assigned.');
       else toast.success(res.message ?? 'Job created.');
@@ -359,8 +359,8 @@ export default function NewJob() {
                 />
               )}
               {branches.length > 1 && <PickerField label="Branch" value={nameOf(branches, form.branch_id)} placeholder="Customer’s branch" onPress={() => setPicker('branch')} error={f('branch_id')} />}
-              <Field label="External CRM call ID" error={f('crm_call_id')} hint="Leave blank to auto-generate.">
-                <Input value={form.crm_call_id} onChangeText={(v) => set('crm_call_id', v)} maxLength={50} autoCapitalize="characters" autoCorrect={false} />
+              <Field label="External CRM call ID" error={f('external_call_id')} hint="The brand's complaint number, if any. The job number is given automatically.">
+                <Input value={form.external_call_id} onChangeText={(v) => set('external_call_id', v)} maxLength={50} autoCapitalize="characters" autoCorrect={false} />
               </Field>
             </View>
           </Card>

@@ -56,6 +56,16 @@ export const statusTone: Record<string, { fg: string; bg: string }> = {
   high: { fg: colors.red, bg: colors.redSoft },
   medium: { fg: colors.amber, bg: colors.amberSoft },
   low: { fg: colors.muted, bg: '#F1F5F9' },
+  draft: { fg: colors.muted, bg: '#F1F5F9' },
+  sent: { fg: colors.sky, bg: colors.skySoft },
+  expired: { fg: colors.amber, bg: colors.amberSoft },
+  green: { fg: colors.green, bg: colors.greenSoft },
+  amber: { fg: colors.amber, bg: colors.amberSoft },
+  orange: { fg: '#C2410C', bg: '#FFF7ED' },
+  red: { fg: colors.red, bg: colors.redSoft },
+  sky: { fg: colors.sky, bg: colors.skySoft },
+  violet: { fg: colors.violet, bg: colors.violetSoft },
+  grey: { fg: colors.muted, bg: '#F1F5F9' },
 };
 
 export const dayTone: Record<string, { fg: string; bg: string }> = {

@@ -2,40 +2,60 @@ import { useState } from 'react';
 import { Alert, Image, Linking, Pressable, Share, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { api, type Envelope } from '@/lib/api';
+import { api, openFile, openPdf, type Envelope } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fieldError, useApiMutation, useStaffOptions } from '@/lib/hooks';
 import { date, dateTime, duration, label, METHOD_LABEL, money, qty, relative } from '@/lib/format';
+import { CALL_TYPE, WARRANTY_TYPE, isClosed, isFeedbackCollected, warrantyText } from '@/lib/jobs';
 import type { Job } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Row, Screen, Sheet, type IconName } from '@/components/ui';
 import { DateTimeField, SelectSheet, PickerField } from '@/components/pickers';
 import { JobDecision } from '@/components/JobDecision';
+import { JobParts } from '@/components/job/JobParts';
+import { JobEstimates } from '@/components/job/JobEstimates';
+import { EditJobSheet, FeedbackSheet, LocationLinkSheet, PartPendingSheet, ReopenSheet, SetModelSheet } from '@/components/job/JobSheets';
 import { PhotoGrid, VoiceNoteList } from '@/components/media';
 import { toast } from '@/components/toast';
 import { colors, radius } from '@/components/theme';
 
-const CALL_TYPE: Record<string, string> = { crm_call: 'CRM call', walk_in: 'Walk-in', referral: 'Referral', portal: 'Customer portal' };
-
-type Dialog = 'assign' | 'reschedule' | 'cancel' | 'followup' | null;
+type Dialog = 'assign' | 'reschedule' | 'cancel' | 'followup' | 'part' | 'reopen' | 'edit' | 'feedback' | 'model' | 'location' | null;
 
 export default function JobDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { can } = useAuth();
   const q = useQuery({ queryKey: ['job', id], queryFn: () => api.get<Envelope<Job>>(`/jobs/${id}`).then((r) => r.data) });
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [busy, setBusy] = useState<'card' | 'zip' | null>(null);
   const job = q.data;
+  const received = useApiMutation(() => api.post(`/jobs/${id}/part-received`), { invalidate: [['job', id], ['jobs'], ['dashboard']] });
 
   if (q.isLoading) return <Loading />;
   if (!job) return <ErrorView error={q.error} onRetry={q.refetch} />;
 
-  const final = ['completed', 'cancelled'].includes(job.status);
+  const final = isClosed(job);
   // While a cancel request waits for a decision the job is frozen, as on the web.
   const manage = can('jobs.manage') && !final && job.status !== 'cancel_requested';
+  const running = job.status === 'in_progress';
   const c = job.customer;
+  const unit = job.customer_product;
   const photos = job.images?.filter((i) => i.type !== 'signature') ?? [];
-  const product = [job.customer_product?.product?.brand?.name, job.customer_product?.product?.model_name].filter(Boolean).join(' ');
   const mapQuery = c?.lat && c?.lng ? `${c.lat},${c.lng}` : [c?.address, c?.city, c?.pincode].filter(Boolean).join(', ');
+  const warranty = warrantyText(unit, date);
+  const showFeedback = job.status === 'completed' || !!job.review || !!job.feedback_taken_at;
+  const canBill = can('invoices.create_for_job') && !job.invoice;
+
+  const download = async (kind: 'card' | 'zip') => {
+    setBusy(kind);
+    try {
+      if (kind === 'card') await openPdf(`/jobs/${job.id}/job-card`, `job-card-${job.crm_call_id}.pdf`);
+      else await openFile(`/jobs/${job.id}/photos.zip`, `photos-${job.crm_call_id}.zip`, { mimeType: 'application/zip', UTI: 'public.zip-archive' }, 'This job has no photos to download.');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <>
@@ -45,8 +65,11 @@ export default function JobDetail() {
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             <Badge text={job.status} />
             <Badge text={job.priority} />
-            {job.call_type === 'portal' && <Badge text="Customer portal" tone="verified" />}
+            {job.call_type === 'portal' && <Badge text="Customer portal" tone="verified" raw />}
+            {job.status === 'completed' && (isFeedbackCollected(job) ? <Badge text="Feedback collected" tone="green" raw /> : <Badge text="Feedback pending" tone="amber" raw />)}
+            {warranty && <Badge text={warranty} tone="green" raw />}
           </View>
+          {!!job.external_call_id && <Text style={{ color: colors.text, fontWeight: '600' }}>External CRM call ID: {job.external_call_id}</Text>}
           <Muted>
             Logged {relative(job.created_at)} by {job.creator?.name ?? 'customer portal'} · {job.call_age_days ?? 0} day(s) old
           </Muted>
@@ -54,10 +77,29 @@ export default function JobDetail() {
 
         <JobDecision job={job} />
 
+        {job.status === 'part_pending' && (
+          <View style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.redSoft, gap: 4 }}>
+            <Text style={{ fontWeight: '700', color: colors.red }}>Waiting for a part</Text>
+            {!!job.part_pending_note && <Text style={{ color: colors.text }}>{job.part_pending_note}</Text>}
+            {!!job.part_pending_at && <Muted style={{ fontSize: 12 }}>Since {dateTime(job.part_pending_at)}</Muted>}
+          </View>
+        )}
+
         {manage && (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button title={job.technician ? 'Reassign' : 'Assign'} icon="person-add-outline" style={{ flex: 1 }} onPress={() => setDialog('assign')} />
-            <Button title="Reschedule" icon="calendar-outline" variant="secondary" style={{ flex: 1 }} onPress={() => setDialog('reschedule')} />
+          <View style={{ gap: 8 }}>
+            {job.status === 'part_pending' ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Button title="Part received" icon="checkmark-done" variant="success" style={{ flex: 1 }} loading={received.isPending} onPress={() => received.mutate(undefined)} />
+                <Button title="Change note" icon="create-outline" variant="secondary" style={{ flex: 1 }} onPress={() => setDialog('part')} />
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {/* Not while a visit runs: the server refuses to move a job mid-visit. */}
+              {!running && <Button title={job.technician ? 'Reassign' : 'Assign'} icon="person-add-outline" style={{ flex: 1 }} onPress={() => setDialog('assign')} />}
+              <Button title={job.scheduled_at ? 'Reschedule' : 'Set visit date'} icon="calendar-outline" variant="secondary" style={{ flex: 1 }} onPress={() => setDialog('reschedule')} />
+            </View>
+            {(job.status === 'open' || job.status === 'pending') && <Button title="Part pending" icon="cube-outline" variant="secondary" onPress={() => setDialog('part')} />}
+            {running && <Muted style={{ fontSize: 12 }}>A visit is running: the technician can’t be changed until it ends.</Muted>}
           </View>
         )}
 
@@ -66,25 +108,59 @@ export default function JobDetail() {
             <Pressable onPress={() => router.push(`/customer/${job.customer_id}`)}>
               <Text style={{ fontSize: 17, fontWeight: '700', color: colors.brand }}>{c?.name}</Text>
             </Pressable>
+            {!!c?.crm_id && <Muted style={{ fontSize: 12 }}>Customer ID {c.crm_id}</Muted>}
             <Text style={{ color: colors.text }}>{c?.phone}{c?.alt_phone ? ` · ${c.alt_phone}` : ''}</Text>
             {!!(c?.address || c?.city) && <Muted>{[c?.address, c?.city, c?.pincode].filter(Boolean).join(', ')}</Muted>}
-            {product ? <Text style={{ color: colors.text, marginTop: 6 }}>{product}{job.customer_product?.serial_no ? ` · SN ${job.customer_product.serial_no}` : ''}</Text> : null}
-            {job.customer_product?.under_warranty !== undefined && (
-              <Muted>
-                {label(job.customer_product.warranty_type)} · {job.customer_product.under_warranty ? 'Under warranty' : 'Warranty expired'}
-                {job.customer_product.warranty_expiry ? ` (till ${date(job.customer_product.warranty_expiry)})` : ''}
-              </Muted>
-            )}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             <Action icon="call" label="Call" onPress={() => Linking.openURL(`tel:${c?.phone}`)} />
             <Action icon="logo-whatsapp" label="WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${whatsappNumber(c?.phone)}`)} />
             <Action icon="navigate" label="Map" disabled={!mapQuery} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`)} />
-            {manage && <LocationRequest jobId={job.id} hasLocation={!!(c?.lat && c?.lng)} />}
+            {manage && <LocationRequest jobId={job.id} hasLocation={!!(c?.lat && c?.lng)} onPasteLink={() => setDialog('location')} />}
           </View>
         </Card>
 
+        {(unit || job.product_category) && (
+          <Card title="Product">
+            {unit && (
+              <>
+                <Row k="Brand" v={unit.brand?.name ?? unit.product?.brand?.name ?? '–'} />
+                <Row k="Type" v={unit.category?.name ?? unit.product?.category?.name ?? '–'} />
+                <Row
+                  k="Model"
+                  v={
+                    unit.model_no ?? unit.product?.model_name ? (
+                      (unit.model_no ?? unit.product?.model_name)!
+                    ) : can('jobs.manage') ? (
+                      <Pressable onPress={() => setDialog('model')} hitSlop={8}>
+                        <Text style={{ color: colors.brand, fontWeight: '600' }}>Set model</Text>
+                      </Pressable>
+                    ) : (
+                      '–'
+                    )
+                  }
+                />
+              </>
+            )}
+            {!!job.product_category && <Row k="Category" v={job.product_category} />}
+            {unit && (
+              <>
+                {!!unit.serial_no && <Row k="Serial no." v={unit.serial_no} />}
+                {!!unit.outdoor_serial_no && <Row k="Outdoor serial" v={unit.outdoor_serial_no} />}
+                <Row
+                  k="Warranty"
+                  v={warranty ?? (unit.warranty_type ? `${WARRANTY_TYPE[unit.warranty_type] ?? label(unit.warranty_type)}${unit.warranty_expiry ? ` · ended ${date(unit.warranty_expiry)}` : ''}` : '–')}
+                  vStyle={warranty ? { color: colors.green, fontWeight: '600' } : undefined}
+                />
+                {!!unit.purchase_date && <Row k="Purchase date" v={date(unit.purchase_date)} />}
+                {!!unit.dealer && <Row k="Dealer" v={unit.dealer.name} />}
+              </>
+            )}
+          </Card>
+        )}
+
         <Card title="Complaint">
+          {!!job.external_call_id && <Row k="External CRM call ID" v={job.external_call_id} strong />}
           <Row k="Type" v={job.complaint_type?.name ?? '–'} />
           {job.complaint_summary && <Row k="Summary" v={job.complaint_summary.name} />}
           <Row k="Call type" v={CALL_TYPE[job.call_type] ?? label(job.call_type)} />
@@ -92,6 +168,10 @@ export default function JobDetail() {
           {job.branch && <Row k="Branch" v={job.branch.name} />}
           {job.complaint_details ? <Text style={{ marginTop: 8, padding: 10, borderRadius: radius.sm, backgroundColor: colors.bg, color: colors.text }}>{job.complaint_details}</Text> : null}
           {job.cancel_reason ? <Text style={{ marginTop: 8, color: colors.red }}>Cancelled: {job.cancel_reason}</Text> : null}
+          {manage && <Button title="Edit job" icon="create-outline" variant="ghost" size="sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => setDialog('edit')} />}
+          {job.status === 'completed' && can('jobs.manage') && (
+            <Button title="Reopen to change" icon="lock-open-outline" variant="ghost" size="sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => setDialog('reopen')} />
+          )}
         </Card>
 
         <Card title="Assignment">
@@ -113,6 +193,8 @@ export default function JobDetail() {
           ))}
         </Card>
 
+        <JobParts job={job} canManage={can('jobs.parts') && !final} />
+
         <Card title={`Visits (${job.visits?.length ?? 0})`}>
           {!job.visits?.length ? (
             <Muted>No visits yet. The technician starts the service from their app.</Muted>
@@ -130,6 +212,7 @@ export default function JobDetail() {
                     <Muted>
                       {v.technician?.name} · {label(v.service_type)} · {duration(v.duration_seconds)}
                     </Muted>
+                    {v.assisted_staff && <Text style={{ color: colors.violet, fontSize: 13 }}>Assisted by {v.assisted_staff.name}</Text>}
                     {v.action_taken && <Text style={{ color: colors.text }}>Action: {v.action_taken.name}</Text>}
                     {v.service_summary ? <Text style={{ color: '#334155' }}>{v.service_summary}</Text> : null}
                     {!!v.inventory_usage?.length && (
@@ -138,6 +221,7 @@ export default function JobDetail() {
                           <View key={u.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                             <Text style={{ fontSize: 13, color: colors.text, flex: 1 }}>
                               {u.item?.name} × {qty(u.quantity)} {u.item?.unit_of_measure}
+                              {u.from_technician_stock ? <Text style={{ color: colors.muted }}>, from technician’s parts</Text> : null}
                             </Text>
                             <Text style={{ fontSize: 13, color: colors.text }}>{money(u.total_price)}</Text>
                           </View>
@@ -166,12 +250,12 @@ export default function JobDetail() {
         </Card>
 
         {photos.length > 0 && (
-          <Card title={`Photos (${photos.length})`}>
+          <Card title={`Photos (${photos.length})`} right={<Button title="Download all" icon="download-outline" size="sm" variant="ghost" loading={busy === 'zip'} onPress={() => download('zip')} />}>
             <PhotoGrid images={photos} />
           </Card>
         )}
 
-        {job.invoice && (
+        {job.invoice ? (
           <Card title="Invoice">
             <Pressable onPress={() => router.push(`/invoice/${job.invoice!.id}`)} style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -182,12 +266,48 @@ export default function JobDetail() {
               <Row k="Balance" v={money(job.invoice.balance_amount)} vStyle={job.invoice.balance_amount > 0 ? { color: colors.red, fontWeight: '700' } : undefined} />
             </Pressable>
           </Card>
+        ) : (
+          canBill && (
+            <Card title="Invoice">
+              <Muted>No bill on this job yet. Bill it from here when the technician closed it without charges or forgot to record the bill.</Muted>
+              <Button title="Add invoice" icon="receipt-outline" variant="secondary" size="sm" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() => router.push(`/job/bill/${job.id}`)} />
+            </Card>
+          )
         )}
 
-        {job.review && (
-          <Card title="Customer feedback">
-            <Text style={{ fontSize: 18, color: colors.amber }}>{'★'.repeat(job.review.rating)}{'☆'.repeat(5 - job.review.rating)}</Text>
-            {job.review.comment ? <Text style={{ color: colors.text, marginTop: 4 }}>“{job.review.comment}”</Text> : null}
+        {can('estimates.view') && <JobEstimates job={job} canCreate={can('estimates.manage') && !final} />}
+
+        {showFeedback && (
+          <Card
+            title="Customer feedback"
+            right={
+              can('jobs.manage') && job.status === 'completed' ? (
+                <Button title={job.feedback_taken_by ? 'Update' : 'Mark collected'} icon="chatbox-ellipses-outline" size="sm" variant="ghost" onPress={() => setDialog('feedback')} />
+              ) : undefined
+            }
+          >
+            <View style={{ gap: 4 }}>
+              <Row k="Satisfaction code" v={job.customer_satisfaction_code || '–'} />
+              <Row k="Remarks" v={job.feedback_note || '–'} />
+              {job.feedback_taken_by ? (
+                <Muted style={{ fontSize: 12 }}>
+                  Collected{job.feedback_taker ? ` by ${job.feedback_taker.name}` : ''}
+                  {job.feedback_taken_at ? ` · ${dateTime(job.feedback_taken_at)}` : ''}
+                </Muted>
+              ) : (
+                job.status === 'completed' && !job.review && <Text style={{ color: colors.amber, fontSize: 12, fontWeight: '600' }}>Feedback pending: the job stays in the technician’s app until it is collected.</Text>
+              )}
+              {job.review && (
+                <View style={{ marginTop: 6 }}>
+                  <Text style={{ fontSize: 18, color: colors.amber }}>
+                    {'★'.repeat(job.review.rating)}
+                    {'☆'.repeat(5 - job.review.rating)}
+                  </Text>
+                  {job.review.comment ? <Text style={{ color: colors.text, marginTop: 4 }}>“{job.review.comment}”</Text> : null}
+                  <Muted style={{ fontSize: 12 }}>Rated by the customer on the portal</Muted>
+                </View>
+              )}
+            </View>
           </Card>
         )}
 
@@ -210,18 +330,23 @@ export default function JobDetail() {
           </Card>
         )}
 
-        {can('jobs.manage') && (
-          <View style={{ gap: 8 }}>
-            <Button title="Create follow-up call" icon="repeat-outline" variant="secondary" onPress={() => setDialog('followup')} />
-            {manage && <Button title="Cancel job" icon="close-circle-outline" variant="ghost" onPress={() => setDialog('cancel')} style={{ borderColor: 'transparent' }} />}
-          </View>
-        )}
+        <View style={{ gap: 8 }}>
+          <Button title="Print job card" icon="print-outline" variant="secondary" loading={busy === 'card'} onPress={() => download('card')} />
+          {can('jobs.manage') && <Button title="Create follow-up call" icon="repeat-outline" variant="secondary" onPress={() => setDialog('followup')} />}
+          {manage && <Button title="Cancel job" icon="close-circle-outline" variant="ghost" onPress={() => setDialog('cancel')} style={{ borderColor: 'transparent' }} />}
+        </View>
       </Screen>
 
       {dialog === 'assign' && <AssignSheet job={job} onClose={() => setDialog(null)} />}
       {dialog === 'reschedule' && <RescheduleSheet job={job} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelSheet job={job} onClose={() => setDialog(null)} />}
       {dialog === 'followup' && <FollowUpSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'part' && <PartPendingSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'reopen' && <ReopenSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'edit' && <EditJobSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'feedback' && <FeedbackSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'model' && <SetModelSheet job={job} onClose={() => setDialog(null)} />}
+      {dialog === 'location' && <LocationLinkSheet job={job} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -246,8 +371,8 @@ function Action({ icon, label: l, onPress, disabled }: { icon: IconName; label: 
   );
 }
 
-/** Link the customer opens to drop a pin; shared from the phone or sent by SMS / WhatsApp. */
-function LocationRequest({ jobId, hasLocation }: { jobId: number; hasLocation: boolean }) {
+/** Ask the customer to drop a pin (link by SMS / WhatsApp or shared from the phone), or paste a map link they sent. */
+function LocationRequest({ jobId, hasLocation, onPasteLink }: { jobId: number; hasLocation: boolean; onPasteLink: () => void }) {
   const [busy, setBusy] = useState(false);
   const run = async (send: boolean) => {
     setBusy(true);
@@ -267,11 +392,11 @@ function LocationRequest({ jobId, hasLocation }: { jobId: number; hasLocation: b
       label={busy ? '…' : hasLocation ? 'Update pin' : 'Ask pin'}
       disabled={busy}
       onPress={() =>
-        Alert.alert('Ask the customer for their location', 'They get a link to share where they are, so the technician can reach them.', [
-          { text: 'Cancel', style: 'cancel' },
+        Alert.alert('Customer location', 'Ask the customer to share where they are, or paste a location they already sent.', [
           { text: 'Send SMS / WhatsApp', onPress: () => run(true) },
           { text: 'Share link myself', onPress: () => run(false) },
-        ])
+          { text: 'Paste a map link', onPress: onPasteLink },
+        ], { cancelable: true })
       }
     />
   );
@@ -286,6 +411,7 @@ function AssignSheet({ job, onClose }: { job: Job; onClose: () => void }) {
   const [picking, setPicking] = useState(false);
   const m = useApiMutation((body: object) => api.patch(`/jobs/${job.id}/assign`, body), { invalidate: invalidate(job), toastValidation: false, onSuccess: onClose });
   const auto = useApiMutation(() => api.post(`/jobs/${job.id}/auto-assign`), { invalidate: invalidate(job), toastValidation: false, onSuccess: onClose });
+  const unassign = useApiMutation(() => api.post(`/jobs/${job.id}/unassign`), { invalidate: invalidate(job), onSuccess: onClose });
   const chosen = techs.data?.find((t) => t.id === tech);
   return (
     <Sheet
@@ -302,6 +428,21 @@ function AssignSheet({ job, onClose }: { job: Job; onClose: () => void }) {
       <Muted>The technician gets a push notification and the customer an SMS / WhatsApp update.</Muted>
       <PickerField label="Technician" required value={chosen ? `${chosen.name}${chosen.punch_status === 'in' ? ' · on duty' : ''}` : null} onPress={() => setPicking(true)} error={fieldError(m.error, 'technician_id') ?? fieldError(auto.error, 'technician')} icon="person-outline" />
       <DateTimeField label="Visit date & time" value={when} onChange={setWhen} allowClear />
+      {job.technician && job.status !== 'in_progress' && (
+        <Button
+          title={`Unassign ${job.technician.name.split(' ')[0]}`}
+          icon="person-remove-outline"
+          variant="ghost"
+          loading={unassign.isPending}
+          style={{ alignSelf: 'flex-start' }}
+          onPress={() =>
+            Alert.alert('Unassign the technician?', `${job.technician!.name} is taken off this job and told. The job waits for someone to be assigned.`, [
+              { text: 'Go back', style: 'cancel' },
+              { text: 'Unassign', style: 'destructive', onPress: () => unassign.mutate(undefined) },
+            ])
+          }
+        />
+      )}
       <SelectSheet
         open={picking}
         onClose={() => setPicking(false)}
@@ -322,7 +463,7 @@ function RescheduleSheet({ job, onClose }: { job: Job; onClose: () => void }) {
   const [reason, setReason] = useState('');
   const m = useApiMutation(() => api.patch(`/jobs/${job.id}/reschedule`, { scheduled_at: when?.toISOString(), reason: reason || null }), { invalidate: invalidate(job), toastValidation: false, onSuccess: onClose });
   return (
-    <Sheet open onClose={onClose} title="Reschedule visit" footer={<Button title="Reschedule" loading={m.isPending} disabled={!when} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
+    <Sheet open onClose={onClose} title={job.scheduled_at ? 'Reschedule visit' : 'Set visit date'} footer={<Button title="Save" loading={m.isPending} disabled={!when} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
       <DateTimeField label="New date & time" required value={when} onChange={setWhen} error={fieldError(m.error, 'scheduled_at')} />
       <Field label="Reason">
         <Input value={reason} onChangeText={setReason} placeholder="e.g. Customer asked for an evening slot" maxLength={300} />

@@ -33,6 +33,13 @@ export default function More() {
 
   const links = [
     can('self.service') && { icon: 'calendar-outline' as const, title: 'My attendance & leave', detail: 'Punch in, attendance, leave and payslips', to: '/me', tone: colors.sky },
+    (can('accounts.view') || can('expenses.manage') || can('payments.record')) && {
+      icon: 'wallet-outline' as const,
+      title: 'Accounts',
+      detail: can('accounts.view') ? 'Money in hand, dues, expenses, profit' : 'Payments received and expenses',
+      to: '/accounts',
+      tone: colors.green,
+    },
     can('customers.view') && { icon: 'people-outline' as const, title: 'Customers', detail: 'Search, history, start a job', to: '/customers' },
     can('inventory.view') && { icon: 'cube-outline' as const, title: 'Stock', detail: 'Parts on hand and low stock', to: '/stock', tone: colors.violet },
     { icon: 'id-card-outline' as const, title: 'Team today', detail: can('hr.view') ? 'Attendance and who is on duty' : 'Technicians on duty', to: '/team', tone: colors.green },

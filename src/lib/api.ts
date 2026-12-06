@@ -149,17 +149,29 @@ export const api = {
 };
 
 /** Download an authenticated PDF to the cache and open the share / open-with sheet. */
-export async function openPdf(path: string, filename: string): Promise<void> {
+export function openPdf(path: string, filename: string): Promise<void> {
+  return openFile(path, filename, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+}
+
+/**
+ * Download an authenticated file (PDF, ZIP…) to the cache and open the share / open-with sheet.
+ * `notFound` is the message when the server answers 404 (e.g. a job with no photos).
+ */
+export async function openFile(path: string, filename: string, type: { mimeType: string; UTI: string }, notFound?: string): Promise<void> {
   let file: File;
   try {
     file = await File.downloadFileAsync(`${server}/api/v1${path}`, new File(Paths.cache, filename), {
-      headers: headers({ Accept: 'application/pdf' }),
+      headers: headers({ Accept: `${type.mimeType}, application/json` }),
       idempotent: true,
     });
-  } catch {
+  } catch (e) {
+    // A non-2xx answer rejects with an error whose message carries the status code.
+    const msg = e instanceof Error ? e.message : '';
+    if (notFound && /\b404\b/.test(msg)) throw new ApiError(404, notFound);
+    if (/\b403\b/.test(msg)) throw new ApiError(403, 'You do not have access to this file.');
     throw new ApiError(0, 'Download failed. Check your connection and try again.');
   }
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: filename, UTI: 'com.adobe.pdf' });
+    await Sharing.shareAsync(file.uri, { mimeType: type.mimeType, dialogTitle: filename, UTI: type.UTI });
   }
 }

@@ -133,11 +133,12 @@ export function Segmented<T extends string>({ value, onChange, options, columns 
   );
 }
 
-export function Badge({ text, tone }: { text: string; tone?: string }) {
+/** A small status pill. `tone` picks the colours (a status, or green / amber / orange / red / sky / violet / grey); `raw` shows the text as written. */
+export function Badge({ text, tone, raw }: { text: string; tone?: string; raw?: boolean }) {
   const t = statusTone[tone ?? text] ?? { fg: colors.muted, bg: '#F1F5F9' };
   return (
     <View style={[styles.badge, { backgroundColor: t.bg }]}>
-      <Text style={{ color: t.fg, fontSize: 12, fontWeight: '600' }}>{label(text)}</Text>
+      <Text style={{ color: t.fg, fontSize: 12, fontWeight: '600' }}>{raw ? text : label(text)}</Text>
     </View>
   );
 }
@@ -145,7 +146,7 @@ export function Badge({ text, tone }: { text: string; tone?: string }) {
 export function Row({ k, v, strong, vStyle }: { k: string; v: ReactNode; strong?: boolean; vStyle?: StyleProp<TextStyle> }) {
   return (
     <View style={styles.row}>
-      <Text style={{ color: colors.muted, fontSize: 14, flexShrink: 1 }}>{k}</Text>
+      <Text style={{ color: colors.muted, fontSize: 14, flexShrink: 0, maxWidth: '50%' }}>{k}</Text>
       {typeof v === 'string' || typeof v === 'number' ? <Text style={[{ color: colors.text, fontSize: 14, fontWeight: strong ? '700' : '400', textAlign: 'right', flexShrink: 1 }, vStyle]}>{v}</Text> : v}
     </View>
   );
