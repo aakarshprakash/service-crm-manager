@@ -2,19 +2,21 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { api } from '@/lib/api';
 import { fieldError, useApiMutation } from '@/lib/hooks';
-import { date, qty, today } from '@/lib/format';
-import { PART_STATUS } from '@/lib/jobs';
+import { date, money, qty, toMinor, today } from '@/lib/format';
+import { PART_COVERAGE, PART_STATUS, isClosedPart } from '@/lib/jobs';
 import type { Job, JobPart } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, Field, Input, Muted, Segmented, Sheet } from '@/components/ui';
 import { DateField } from '@/components/pickers';
 import { colors } from '@/components/theme';
 
-const isOverdue = (p: JobPart) => !!p.expected_on && p.status !== 'received' && p.expected_on < today();
+const isOverdue = (p: JobPart) => !!p.expected_on && p.status !== 'received' && !isClosedPart(p) && p.expected_on < today();
 
 const asForm = (p?: JobPart) => ({
   part_name: p?.part_name ?? '',
   status: p?.status ?? ('to_order' as JobPart['status']),
+  coverage: (p?.coverage ?? '') as NonNullable<JobPart['coverage']> | '',
+  cost: p?.cost != null ? String(p.cost / 100) : '',
   quantity_needed: p?.quantity_needed?.toString() ?? '',
   quantity_ordered: p?.quantity_ordered?.toString() ?? '',
   quantity_received: p?.quantity_received?.toString() ?? '',
@@ -41,6 +43,8 @@ function body(f: PartForm) {
   return {
     part_name: f.part_name.trim(),
     status: f.status,
+    coverage: f.coverage || null,
+    cost: f.cost.trim() === '' ? null : toMinor(f.cost),
     quantity_needed: num(f.quantity_needed),
     quantity_ordered: num(f.quantity_ordered),
     quantity_received: num(f.quantity_received),
@@ -62,7 +66,9 @@ export function JobParts({ job, canManage }: { job: Job; canManage: boolean }) {
   const remove = useApiMutation((p: JobPart) => api.delete(`/jobs/${job.id}/parts/${p.id}`), { invalidate: keys(job) });
 
   if (!parts.length && !canManage) return null;
-  const allArrived = job.status === 'part_pending' && parts.length > 0 && parts.every((p) => p.status === 'received');
+  const live = parts.filter((p) => !isClosedPart(p));
+  const allArrived = job.status === 'part_pending' && live.length > 0 && live.every((p) => p.status === 'received');
+  const totalCost = live.reduce((sum, p) => sum + (p.cost ?? 0), 0);
   const confirmRemove = (p: JobPart) =>
     Alert.alert('Remove this part?', `${p.part_name} is taken off this job. This is noted in the job's activity.`, [
       { text: 'Go back', style: 'cancel' },
@@ -78,8 +84,9 @@ export function JobParts({ job, canManage }: { job: Job; canManage: boolean }) {
           {parts.map((p, i) => (
             <View key={p.id} style={{ gap: 4, paddingTop: i ? 14 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontWeight: '600', color: colors.text, flexShrink: 1 }}>{p.part_name}</Text>
-                <Badge text={PART_STATUS[p.status].label} tone={PART_STATUS[p.status].tone} raw />
+                <Text style={[{ fontWeight: '600', color: colors.text, flexShrink: 1 }, isClosedPart(p) && { color: colors.muted, textDecorationLine: 'line-through' }]}>{p.part_name}</Text>
+                <Badge text={PART_STATUS[p.status]?.label ?? p.status} tone={PART_STATUS[p.status]?.tone ?? 'grey'} raw />
+                {!!p.coverage && <Badge text={PART_COVERAGE[p.coverage]} tone={p.coverage === 'warranty' ? 'green' : 'amber'} raw />}
                 {isOverdue(p) && <Badge text="Overdue" tone="red" raw />}
               </View>
               <Muted style={{ fontSize: 12 }}>
@@ -90,6 +97,7 @@ export function JobParts({ job, canManage }: { job: Job; canManage: boolean }) {
                   p.ordered_on && `Ordered on ${date(p.ordered_on)}`,
                   p.expected_on && `Expected ${date(p.expected_on)}`,
                   p.received_on && `Arrived on ${date(p.received_on)}`,
+                  p.cost != null && `Cost ${money(p.cost)}`,
                 ]
                   .filter(Boolean)
                   .join(' · ') || 'No quantity or dates yet'}
@@ -97,7 +105,7 @@ export function JobParts({ job, canManage }: { job: Job; canManage: boolean }) {
               {(p.supplier || p.reference) && <Muted style={{ fontSize: 12 }}>{[p.supplier && `Supplier: ${p.supplier}`, p.reference && `Ref: ${p.reference}`].filter(Boolean).join(' · ')}</Muted>}
               {canManage && (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                  {p.status !== 'received' && <Button title="Mark arrived" icon="checkmark-done" size="sm" variant="success" onPress={() => setEditing({ part: p, arriving: true })} />}
+                  {p.status !== 'received' && !isClosedPart(p) && <Button title="Mark arrived" icon="checkmark-done" size="sm" variant="success" onPress={() => setEditing({ part: p, arriving: true })} />}
                   <Button title="Edit" icon="create-outline" size="sm" variant="secondary" onPress={() => setEditing({ part: p })} />
                   <Button title="Remove" icon="trash-outline" size="sm" variant="ghost" onPress={() => confirmRemove(p)} />
                 </View>
@@ -105,6 +113,11 @@ export function JobParts({ job, canManage }: { job: Job; canManage: boolean }) {
             </View>
           ))}
         </View>
+      )}
+      {totalCost > 0 && (
+        <Text style={{ marginTop: 12, textAlign: 'right', color: colors.muted, fontSize: 13 }}>
+          Parts cost <Text style={{ fontWeight: '700', color: colors.text }}>{money(totalCost)}</Text>
+        </Text>
       )}
       {allArrived && (
         <Text style={{ marginTop: 12, padding: 10, borderRadius: 8, backgroundColor: colors.greenSoft, color: colors.green, fontWeight: '600', fontSize: 13 }}>
@@ -155,6 +168,21 @@ function PartSheet({ job, part, arriving, onClose }: { job: Job; part?: JobPart;
           columns={2}
           options={(Object.keys(PART_STATUS) as JobPart['status'][]).map((s) => ({ value: s, label: PART_STATUS[s].label }))}
         />
+      </Field>
+      <Field label="Warranty" error={err('coverage')}>
+        <Segmented
+          value={form.coverage}
+          onChange={(v) => set('coverage', v)}
+          columns={3}
+          options={[
+            { value: '', label: 'Not set' },
+            { value: 'warranty', label: 'Warranty' },
+            { value: 'non_warranty', label: 'Not warranty' },
+          ]}
+        />
+      </Field>
+      <Field label="Cost" error={err('cost')} hint="What this part order cost.">
+        <Input value={form.cost} onChangeText={(v) => set('cost', v.replace(/[^d.]/g, ''))} keyboardType="decimal-pad" placeholder="0.00" invalid={!!err('cost')} />
       </Field>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {number('quantity_needed', 'Needed')}

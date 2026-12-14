@@ -45,9 +45,17 @@ export function partOrderState(job: Job): { label: string; tone: string } | null
 export const PART_STATUS: Record<JobPart['status'], { label: string; tone: string }> = {
   to_order: { label: 'To order', tone: 'red' },
   ordered: { label: 'Ordered', tone: 'amber' },
+  reordered: { label: 'Re-ordered', tone: 'orange' },
   partly_received: { label: 'Partly arrived', tone: 'sky' },
   received: { label: 'Arrived', tone: 'green' },
+  returned: { label: 'Returned', tone: 'grey' },
+  cancelled: { label: 'Cancelled', tone: 'violet' },
 };
+
+/** Returned and cancelled parts aren't coming: the job doesn't wait for them. Same rule as the server. */
+export const isClosedPart = (p: JobPart) => p.status === 'returned' || p.status === 'cancelled';
+
+export const PART_COVERAGE: Record<NonNullable<JobPart['coverage']>, string> = { warranty: 'Warranty', non_warranty: 'Not warranty' };
 
 export const WARRANTY_TYPE: Record<string, string> = { in_warranty: 'In warranty', extended: 'Extended warranty', amc: 'AMC', out_of_warranty: 'Out of warranty' };
 

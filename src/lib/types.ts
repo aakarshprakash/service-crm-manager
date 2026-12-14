@@ -176,7 +176,11 @@ export interface Invoice {
 export interface JobPart {
   id: number;
   part_name: string;
-  status: 'to_order' | 'ordered' | 'partly_received' | 'received';
+  status: 'to_order' | 'ordered' | 'reordered' | 'partly_received' | 'received' | 'returned' | 'cancelled';
+  /** Whether the part is covered by warranty; null = not said. Missing from servers before Dec 2026. */
+  coverage?: 'warranty' | 'non_warranty' | null;
+  /** What the order cost, in minor units. */
+  cost?: number | null;
   quantity_needed: number | null;
   quantity_ordered: number | null;
   quantity_received: number | null;
