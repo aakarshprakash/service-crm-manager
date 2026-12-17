@@ -32,7 +32,7 @@ export default function More() {
   };
 
   const links = [
-    can('self.service') && { icon: 'calendar-outline' as const, title: 'My attendance & leave', detail: 'Punch in, attendance, leave and payslips', to: '/me', tone: colors.sky },
+    can('self.service') && { icon: 'calendar-outline' as const, title: 'My attendance & pay', detail: 'Punch in, leave, payslips and salary advance', to: '/me', tone: colors.sky },
     (can('accounts.view') || can('expenses.manage') || can('payments.record')) && {
       icon: 'wallet-outline' as const,
       title: 'Accounts',

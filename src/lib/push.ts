@@ -104,6 +104,9 @@ export function routeForNotification(data: Record<string, unknown> | undefined |
   if (data.cash_close_id) return `/cash/${data.cash_close_id}`;
   // `at` makes a second tap switch the queue even if Approvals was already open on another one.
   if (data.expense_claim_id) return `/approvals?tab=claims&at=${Date.now()}`;
+  // Your own advance was decided, or someone asked for one.
+  if (data.payslip_id || (data.salary_advance_id && data.mine)) return '/me';
+  if (data.salary_advance_id) return `/approvals?tab=advances&at=${Date.now()}`;
   if (data.leave_request_id) return `/approvals?tab=leave&at=${Date.now()}`;
   if (data.screen === 'jobs') return '/jobs';
   if (data.item_id || data.low_stock) return '/stock';

@@ -131,7 +131,7 @@ export default function Home() {
   );
 }
 
-const KIND_WORD: Record<ApprovalKind, string> = { jobs: 'job requests', claims: 'expenses', leave: 'leave', cash: 'cash' };
+const KIND_WORD: Record<ApprovalKind, string> = { jobs: 'job requests', claims: 'expenses', leave: 'leave', advances: 'salary advances', cash: 'cash' };
 
 /** "Job requests, leave and cash": only the queues this role decides. */
 function approvalWords(kinds: ApprovalKind[]): string {
