@@ -251,6 +251,8 @@ export interface Job {
   voice_notes?: VoiceNote[];
   status_history?: { id: number; status: JobStatus; remarks: string | null; changed_at: string; user?: Named | null }[];
   invoice?: Invoice | null;
+  /** Every bill of the job, oldest first. */
+  invoices?: (Invoice & { is_prebill?: boolean })[];
   review?: { rating: number; comment: string | null } | null;
   parent?: { id: number; crm_call_id: string; status: JobStatus } | null;
   follow_ups?: { id: number; crm_call_id: string; status: JobStatus }[];

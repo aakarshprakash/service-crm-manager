@@ -26,7 +26,7 @@ export default function JobDetail() {
   const { can } = useAuth();
   const q = useQuery({ queryKey: ['job', id], queryFn: () => api.get<Envelope<Job>>(`/jobs/${id}`).then((r) => r.data) });
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [busy, setBusy] = useState<'card' | 'zip' | null>(null);
+  const [busy, setBusy] = useState<'card' | 'zip' | 'bills' | null>(null);
   const job = q.data;
   const received = useApiMutation(() => api.post(`/jobs/${id}/part-received`), { invalidate: [['job', id], ['jobs'], ['dashboard']] });
 
@@ -44,11 +44,14 @@ export default function JobDetail() {
   const warranty = warrantyText(unit, date);
   const showFeedback = job.status === 'completed' || !!job.review || !!job.feedback_taken_at;
   const canBill = can('invoices.create_for_job') && !job.invoice;
+  const bills: NonNullable<typeof job.invoices> = job.invoices ?? (job.invoice ? [job.invoice] : []);
+  const issued = bills.filter((i) => !i.is_prebill && i.total_amount > 0);
 
-  const download = async (kind: 'card' | 'zip') => {
+  const download = async (kind: 'card' | 'zip' | 'bills') => {
     setBusy(kind);
     try {
       if (kind === 'card') await openPdf(`/jobs/${job.id}/job-card`, `job-card-${job.crm_call_id}.pdf`);
+      else if (kind === 'bills') await openPdf(`/jobs/${job.id}/invoices/pdf`, `invoices-${job.crm_call_id}.pdf`);
       else await openFile(`/jobs/${job.id}/photos.zip`, `photos-${job.crm_call_id}.zip`, { mimeType: 'application/zip', UTI: 'public.zip-archive' }, 'This job has no photos to download.');
     } catch (e) {
       toast.error((e as Error).message);
@@ -255,16 +258,20 @@ export default function JobDetail() {
           </Card>
         )}
 
-        {job.invoice ? (
-          <Card title="Invoice">
-            <Pressable onPress={() => router.push(`/invoice/${job.invoice!.id}`)} style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontWeight: '700', color: colors.brand }}>{job.invoice.invoice_number} ›</Text>
-                <Badge text={job.invoice.payment_status} />
-              </View>
-              <Row k="Total" v={money(job.invoice.total_amount)} strong />
-              <Row k="Balance" v={money(job.invoice.balance_amount)} vStyle={job.invoice.balance_amount > 0 ? { color: colors.red, fontWeight: '700' } : undefined} />
-            </Pressable>
+        {bills.length ? (
+          <Card title={bills.length > 1 ? `Invoices (${bills.length})` : 'Invoice'}>
+            {bills.map((inv, i) => (
+              <Pressable key={inv.id} onPress={() => router.push(`/invoice/${inv.id}`)} style={{ gap: 4, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, paddingTop: i ? 12 : 0, marginTop: i ? 12 : 0 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontWeight: '700', color: colors.brand }}>{inv.invoice_number} ›</Text>
+                  <Badge text={inv.payment_status} />
+                </View>
+                {inv.is_prebill && <Muted style={{ fontSize: 12 }}>Made before the visit</Muted>}
+                <Row k="Total" v={money(inv.total_amount)} strong />
+                <Row k="Balance" v={money(inv.balance_amount)} vStyle={inv.balance_amount > 0 ? { color: colors.red, fontWeight: '700' } : undefined} />
+              </Pressable>
+            ))}
+            {issued.length > 1 && <Button title="All invoices in one PDF" icon="documents-outline" variant="secondary" size="sm" style={{ marginTop: 14 }} loading={busy === 'bills'} onPress={() => download('bills')} />}
           </Card>
         ) : (
           canBill && (
