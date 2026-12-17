@@ -277,6 +277,7 @@ export interface WalletRow {
   category: string | null;
   note: string | null;
   call_id: string | null;
+  job_id?: number | null;
 }
 
 /** One day of a wallet, shown beside that day's cash close. */
@@ -349,10 +350,26 @@ export interface CashClose {
   force_closed: boolean;
   submitted_at: string;
   verified_at: string | null;
+  technician_id: number;
+  /** The technician's latest hand-over holds all the cash; an older one is only counted. */
+  is_latest?: boolean;
+  latest_close_date?: string | null;
+  latest_waiting?: boolean;
   technician?: Named & { phone?: string };
   branch?: Named | null;
   verifier?: Named | null;
   deposits?: { id: number; amount: number; deposited_to: string; reference_no: string | null; deposit_date: string }[];
+}
+
+/** What a hand-over is made of. Claims waiting for approval are listed but not yet taken off. */
+export interface CashSummary {
+  expense_claims?: {
+    id: number; claim_date: string; amount: number; claim_amount?: number; wallet_amount?: number; status: 'pending' | 'approved';
+    category: string | null; job_id: number | null; call_id: string | null; description: string | null; receipt_url?: string | null;
+  }[];
+  office_expenses?: { id: number; expense_date: string; amount: number; category: string | null; description: string | null; paid_to?: string | null }[];
+  /** Cash and cheques taken after the day was handed over: they go on the next hand-over. */
+  after_close?: number;
 }
 
 export interface CashPayment {
@@ -363,6 +380,7 @@ export interface CashPayment {
   reference_no: string | null;
   paid_at: string;
   call_id: string | null;
+  job_id?: number | null;
   customer: string | null;
 }
 
