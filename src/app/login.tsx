@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { ApiError } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth, type CodeNeeded } from '@/lib/auth';
+import { SignInCode } from '@/components/SignInCode';
 import { Button, Field, Icon, Input, Muted } from '@/components/ui';
 import { colors } from '@/components/theme';
 
@@ -23,11 +24,14 @@ export default function Login() {
   // The API reports bad credentials on "email" (web form name) or "login".
   const loginError = error?.field('login') ?? error?.field('email');
 
-  const submit = async () => {
+  const [codeNeeded, setCodeNeeded] = useState<CodeNeeded | null>(null);
+
+  const submit = async (code?: string) => {
     setBusy(true);
     setError(null);
     try {
-      await login(form.login, form.password, form.company);
+      const needed = await login(form.login, form.password, form.company, code);
+      if (needed) setCodeNeeded(needed);
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError(0, (e as Error).message);
       setError(err);
@@ -55,12 +59,13 @@ export default function Login() {
           </View>
 
           <View style={{ gap: 14, backgroundColor: '#fff', borderRadius: 18, padding: 18 }}>
+            {codeNeeded ? <SignInCode needed={codeNeeded} error={error ? (error.field('code') ?? error.message) : undefined} busy={busy} onSubmit={submit} onResend={() => submit()} onBack={() => { setCodeNeeded(null); setError(null); }} /> : <>
             <Field label="Email or mobile number" error={loginError}>
               <Input value={form.login} onChangeText={(v) => setForm({ ...form, login: v })} autoCapitalize="none" autoComplete="username" keyboardType="email-address" textContentType="username" onFocus={reveal} placeholder="you@company.com or 98765 43210" />
             </Field>
             <Field label="Password" error={error?.field('password')}>
               <View>
-                <Input value={form.password} onChangeText={(v) => setForm({ ...form, password: v })} secureTextEntry={secure} autoComplete="password" textContentType="password" onFocus={reveal} onSubmitEditing={submit} style={{ paddingRight: 48 }} />
+                <Input value={form.password} onChangeText={(v) => setForm({ ...form, password: v })} secureTextEntry={secure} autoComplete="password" textContentType="password" onFocus={reveal} onSubmitEditing={() => submit()} style={{ paddingRight: 48 }} />
                 <Pressable onPress={() => setSecure((s) => !s)} hitSlop={10} style={{ position: 'absolute', right: 12, top: 12 }} accessibilityLabel={secure ? 'Show password' : 'Hide password'}>
                   <Icon name={secure ? 'eye-outline' : 'eye-off-outline'} color={colors.muted} />
                 </Pressable>
@@ -72,8 +77,9 @@ export default function Login() {
               </Field>
             )}
             {error && !loginError && !error.field('password') && !error.field('company') && <Text style={{ color: colors.red }}>{error.message}</Text>}
-            <Button title="Sign in" size="lg" loading={busy} disabled={!form.login || !form.password} onPress={submit} />
+            <Button title="Sign in" size="lg" loading={busy} disabled={!form.login || !form.password} onPress={() => submit()} />
             <Muted style={{ fontSize: 12, textAlign: 'center' }}>For office staff: admins, coordinators, accounts, HR, stores and the call centre. Technicians use the Servon Technician app.</Muted>
+            </>}
           </View>
 
           <View style={{ alignItems: 'center', gap: 4 }}>
