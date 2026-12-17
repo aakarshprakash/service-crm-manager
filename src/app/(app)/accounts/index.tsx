@@ -15,7 +15,7 @@ import { ExpenseSheet, IncomeSheet } from '@/components/accounts/EntrySheets';
 import { colors, radius } from '@/components/theme';
 
 /** Each place money sits keeps one colour, as on the web. */
-const PLACE = { cash: '#047857', bank: '#2563EB', tech: '#B45309' };
+const PLACE = { cash: '#047857', bank: '#2563EB', tech: '#B45309', wallet: '#7C3AED' };
 
 /** Accounts home: where the money is, this month in and out, and who still owes. */
 export default function Accounts() {
@@ -75,7 +75,8 @@ export default function Accounts() {
 
 function Summary({ d }: { d: AccountsOverview }) {
   const { balances: b, receivables: owed } = d;
-  const yours = b.cash + b.bank + b.with_technicians;
+  const wallets = b.in_wallets ?? 0;
+  const yours = b.cash + b.bank + b.with_technicians + wallets;
   const parts = [
     { key: 'cash', label: 'Office cash', value: b.cash, color: PLACE.cash, note: 'Notes and coins at the office' },
     { key: 'bank', label: 'Bank & UPI', value: b.bank, color: PLACE.bank, note: 'Bank account and UPI' },
@@ -87,6 +88,7 @@ function Summary({ d }: { d: AccountsOverview }) {
       note: d.pending_cash_closes ? `${d.pending_cash_closes} handover${d.pending_cash_closes > 1 ? 's' : ''} to check` : 'Collected, not handed over yet',
       to: d.pending_cash_closes ? '/approvals' : undefined,
     },
+    ...(wallets ? [{ key: 'wallet', label: 'Office wallets', value: wallets, color: PLACE.wallet, note: 'Given to technicians for expenses' }] : []),
   ];
   const scale = parts.reduce((a, p) => a + Math.max(0, p.value), 0) + Math.max(0, owed.total);
   const width = (v: number) => (v <= 0 || !scale ? 0 : Math.max(2.5, (v / scale) * 100));
