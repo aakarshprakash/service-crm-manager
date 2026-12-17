@@ -6,7 +6,7 @@ import { api, type Envelope } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fieldError, useApiMutation } from '@/lib/hooks';
 import { date, dateTime, METHOD_LABEL, money, toMajor, toMinor, today } from '@/lib/format';
-import type { CashClose, CashPayment } from '@/lib/types';
+import type { CashClose, CashPayment, WalletDay } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Row, Screen, Segmented, Sheet } from '@/components/ui';
 import { colors, radius } from '@/components/theme';
@@ -14,13 +14,16 @@ import { colors, radius } from '@/components/theme';
 export default function CashCloseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { can } = useAuth();
-  const q = useQuery({ queryKey: ['cash-close', id], queryFn: () => api.get<Envelope<{ close: CashClose; payments: CashPayment[] }>>(`/accounts/cash-close/${id}`).then((r) => r.data) });
+  const q = useQuery({ queryKey: ['cash-close', id], queryFn: () => api.get<Envelope<{ close: CashClose; payments: CashPayment[]; wallet?: WalletDay | null }>>(`/accounts/cash-close/${id}`).then((r) => r.data) });
   const [dialog, setDialog] = useState<'verify' | 'deposit' | null>(null);
   if (q.isLoading) return <Loading />;
   const c = q.data?.close;
   if (!c) return <ErrorView error={q.error} onRetry={q.refetch} />;
   const mismatch = c.amount_confirmed - c.expected_in_hand;
   const verifier = can('cash.verify');
+  // Nothing to show on a day before the wallet existed, or after it was emptied.
+  const day = q.data?.wallet;
+  const w = day && (day.rows.length || day.opening || day.closing || day.held) ? day : null;
 
   return (
     <>
@@ -74,6 +77,26 @@ export default function CashCloseDetail() {
           {c.discrepancy_remarks ? <Muted style={{ marginTop: 4 }}>Accountant: {c.discrepancy_remarks}</Muted> : null}
           {c.verifier ? <Muted style={{ marginTop: 4, fontSize: 12 }}>Verified by {c.verifier.name} · {dateTime(c.verified_at)}</Muted> : null}
         </Card>
+
+        {w && (
+          <Card title="Office wallet">
+            <Muted style={{ fontSize: 12, marginBottom: 6 }}>For expenses only. Not part of this hand-over.</Muted>
+            <Row k="At the start of the day" v={money(w.opening)} />
+            {!!w.added && <Row k="Added by the office" v={money(w.added)} />}
+            {!!w.returned && <Row k="Given back" v={`− ${money(w.returned)}`} />}
+            {!!w.spent && <Row k="Spent on expenses" v={`− ${money(w.spent)}`} />}
+            <Row k="At the end of the day" v={money(w.closing)} strong />
+            {!!w.held && <Row k="Held for approval" v={money(w.held)} vStyle={{ color: colors.amber }} />}
+            {w.rows.filter((r) => r.type === 'expense').map((r) => (
+              <Muted key={r.key} style={{ marginTop: 4, fontSize: 12 }}>
+                {r.category ?? 'Expense'}
+                {r.call_id ? ` · ${r.call_id}` : ''}: {money(r.amount)}
+                {r.claim_amount !== r.amount ? ` of ${money(r.claim_amount ?? 0)}` : ''}
+                {r.status === 'pending' ? ' · waiting for approval' : ''}
+              </Muted>
+            ))}
+          </Card>
+        )}
 
         <Card title={`Collections (${q.data!.payments.length})`} padded={false}>
           {q.data!.payments.length ? (

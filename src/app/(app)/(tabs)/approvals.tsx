@@ -150,6 +150,7 @@ function Claims({ done }: { done: boolean }) {
                   {c.category?.name}
                   {c.job ? ` · ${c.job.crm_call_id}` : ''}
                 </Text>
+                {!!c.wallet_amount && c.status !== 'rejected' && <Text style={{ color: colors.violet, fontSize: 12, fontWeight: '600' }}>{walletSplit(c)}</Text>}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Muted style={{ fontSize: 12, flex: 1 }}>
                     {date(c.claim_date)}
@@ -173,6 +174,12 @@ const METHODS = [
   { value: 'cheque', label: 'Cheque' },
 ] as const;
 
+/** "₹270 from wallet, ₹30 from collection": where the money for a claim comes from. */
+const walletSplit = (c: ExpenseClaim) => {
+  const wallet = c.wallet_amount ?? 0;
+  return c.amount > wallet ? `${money(wallet)} from wallet, ${money(c.amount - wallet)} from collection` : 'Paid from office wallet';
+};
+
 function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => void }) {
   const [action, setAction] = useState<'approve' | 'reject' | null>(null);
   const [method, setMethod] = useState<(typeof METHODS)[number]['value']>('cash');
@@ -183,6 +190,8 @@ function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => vo
     { invalidate: [['expense-claims'], ['dashboard']], toastValidation: false, onSuccess: onClose },
   );
   const pending = claim.status === 'pending';
+  const wallet = claim.wallet_amount ?? 0;
+  const rest = claim.amount - wallet;
   return (
     <Sheet
       open
@@ -213,6 +222,7 @@ function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => vo
             <Text style={{ color: colors.brand }}>Job {claim.job.crm_call_id} ›</Text>
           </Pressable>
         )}
+        {!!wallet && claim.status !== 'rejected' && <Text style={{ color: colors.violet, fontWeight: '600' }}>{walletSplit(claim)}</Text>}
         {claim.description ? <Text style={{ color: colors.text, marginTop: 4 }}>“{claim.description}”</Text> : null}
         {!pending && (
           <Text style={{ color: claim.status === 'rejected' ? colors.red : colors.green, marginTop: 4 }}>
@@ -234,8 +244,24 @@ function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => vo
           <Segmented value={method} onChange={setMethod} options={METHODS.map((x) => ({ ...x }))} />
         </Field>
       )}
-      {action === 'approve' && claim.paid_from === 'cash_in_hand' && <Muted>Booked as an expense and taken off what they hand over. If they spent more than they hold, the office owes them the rest.</Muted>}
-      {action === 'reject' && claim.paid_from === 'cash_in_hand' && <Text style={{ color: colors.amber }}>It comes off their balance: they hand over that much more, or the office owes them that much less.</Text>}
+      {action === 'approve' && claim.paid_from === 'cash_in_hand' && (
+        <Muted>
+          {!wallet
+            ? 'Booked as an expense and taken off what they hand over. If they spent more than they hold, the office owes them the rest.'
+            : rest
+              ? `Booked as an expense: ${money(wallet)} comes out of their office wallet and ${money(rest)} off what they hand over.`
+              : 'Booked as an expense and paid from their office wallet. What they hand over doesn’t change.'}
+        </Muted>
+      )}
+      {action === 'reject' && claim.paid_from === 'cash_in_hand' && (
+        <Text style={{ color: colors.amber }}>
+          {!wallet
+            ? 'It comes off their balance: they hand over that much more, or the office owes them that much less.'
+            : rest
+              ? `${money(wallet)} goes back to their office wallet, and they hand over ${money(rest)} more.`
+              : `${money(wallet)} goes back to their office wallet. What they hand over doesn’t change.`}
+        </Text>
+      )}
       {action && (
         <Field label={action === 'approve' ? 'Note (optional)' : 'Reason'} required={action === 'reject'} error={fieldError(m.error, 'note') ?? fieldError(m.error, 'claim')}>
           <Input value={note} onChangeText={setNote} multiline maxLength={300} autoFocus={action === 'reject'} />

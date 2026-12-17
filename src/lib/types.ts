@@ -256,11 +256,48 @@ export interface Job {
   follow_ups?: { id: number; crm_call_id: string; status: JobStatus }[];
 }
 
+/** The office wallet: money given only for expenses, apart from the cash handed over. */
+export interface WalletBalance {
+  balance: number;
+  /** Kept for expenses waiting for approval. */
+  held: number;
+  available: number;
+}
+
+export interface WalletRow {
+  key: string;
+  type: 'topup' | 'return' | 'expense';
+  status: 'pending' | 'approved' | null;
+  date: string;
+  /** For an expense, only the part the wallet pays. */
+  amount: number;
+  claim_amount: number | null;
+  method: string | null;
+  reference_no: string | null;
+  category: string | null;
+  note: string | null;
+  call_id: string | null;
+}
+
+/** One day of a wallet, shown beside that day's cash close. */
+export interface WalletDay {
+  opening: number;
+  added: number;
+  returned: number;
+  spent: number;
+  closing: number;
+  held: number;
+  rows: WalletRow[];
+  now: WalletBalance;
+}
+
 export interface ExpenseClaim {
   id: number;
   user_id: number;
   claim_date: string;
   amount: number;
+  /** The part their office wallet pays; the rest comes off the cash they hand over. Missing on older servers. */
+  wallet_amount?: number;
   paid_from: 'cash_in_hand' | 'own_money';
   description: string | null;
   receipt_url: string | null;
@@ -555,7 +592,7 @@ export interface DayBookRow {
 export interface AccountsOverview {
   month: { income: number; gst: number; expense: number; net: number; income_by_source: { job: number; walk_in: number; other?: number }; expense_by_category: Record<string, number> };
   last_month: { income: number; gst: number; expense: number; net: number };
-  balances: { cash: number; bank: number; with_technicians: number };
+  balances: { cash: number; bank: number; with_technicians: number; /** In technicians' office wallets. */ in_wallets?: number };
   receivables: { total: number; customers: number; buckets: { d0_30: number; d31_60: number; d61_90: number; d90_plus: number } };
   pending_cash_closes: number;
   recent: DayBookRow[];
