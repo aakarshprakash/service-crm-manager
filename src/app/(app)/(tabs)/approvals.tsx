@@ -266,7 +266,7 @@ function Advances({ done }: { done: boolean }) {
                   {relative(a.created_at)}
                   {a.monthly_salary ? ` · salary ${money(a.monthly_salary)}` : ''}
                 </Muted>
-                <Badge text={ADVANCE[a.status].text} tone={ADVANCE[a.status].tone} />
+                <Badge raw text={ADVANCE[a.status].text} tone={ADVANCE[a.status].tone} />
               </View>
               {!!a.reason && <Text style={{ color: '#334155' }}>“{a.reason}”</Text>}
               {a.amount > 0 && a.amount !== a.requested_amount && <Muted style={{ fontSize: 13 }}>Asked for {money(a.requested_amount)}</Muted>}
