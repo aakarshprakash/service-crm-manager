@@ -7,13 +7,13 @@ import { useAuth } from '@/lib/auth';
 import { useApprovalCounts, useApprovalKinds, useJobRequests, type ApprovalKind } from '@/lib/approvals';
 import { JobDecision } from '@/components/JobDecision';
 import { fieldError, useApiMutation } from '@/lib/hooks';
-import { date, money, monthName, num, relative } from '@/lib/format';
+import { date, money, num, relative } from '@/lib/format';
 import type { CashClose, ExpenseClaim, LeaveRequest, SalaryAdvance } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Empty, ErrorView, Field, Icon, Input, Loading, Muted, Segmented, Sheet } from '@/components/ui';
 import { Chip } from '@/components/pickers';
 import { ClaimSheet, walletSplit } from '@/components/ClaimSheet';
-import { AdvanceSheet, type AdvanceStep } from '@/components/AdvanceSheet';
+import { AdvanceCard } from '@/components/AdvanceCard';
 import { colors, radius, shadow } from '@/components/theme';
 
 const TITLE: Record<ApprovalKind, string> = { jobs: 'Jobs', claims: 'Expenses', leave: 'Leave', advances: 'Advances', cash: 'Cash' };
@@ -235,72 +235,9 @@ function LeaveSheet({ leave, status, onClose }: { leave: LeaveRequest; status: '
 
 /* ---------------- Salary advances ---------------- */
 
-const ADVANCE: Record<SalaryAdvance['status'], { text: string; tone: string }> = {
-  requested: { text: 'Request', tone: 'pending' },
-  approved: { text: 'To pay out', tone: 'verified' },
-  paid: { text: 'Being taken back', tone: 'open' },
-  closed: { text: 'Settled', tone: 'completed' },
-  rejected: { text: 'Rejected', tone: 'rejected' },
-  cancelled: { text: 'Cancelled', tone: 'cancelled' },
-};
-
 function Advances({ done }: { done: boolean }) {
-  const { user } = useAuth();
   const q = usePaged<SalaryAdvance>('salary-advances', '/hr/salary-advances', { status: done ? 'paid,closed,rejected' : 'requested,approved' });
-  const [open, setOpen] = useState<{ advance: SalaryAdvance; step: AdvanceStep } | null>(null);
-  return (
-    <>
-      <List
-        q={q}
-        empty={done ? 'No decided advances yet' : 'No salary advances waiting'}
-        render={(a) => {
-          const own = a.user_id === user?.id && user?.role !== 'admin';
-          return (
-            <Item>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }}>{a.user?.name}</Text>
-                <Text style={{ fontWeight: '800', color: colors.text }}>{money(a.amount || a.requested_amount)}</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Muted style={{ fontSize: 12, flex: 1 }}>
-                  {relative(a.created_at)}
-                  {a.monthly_salary ? ` · salary ${money(a.monthly_salary)}` : ''}
-                </Muted>
-                <Badge raw text={ADVANCE[a.status].text} tone={ADVANCE[a.status].tone} />
-              </View>
-              {!!a.reason && <Text style={{ color: '#334155' }}>“{a.reason}”</Text>}
-              {a.amount > 0 && a.amount !== a.requested_amount && <Muted style={{ fontSize: 13 }}>Asked for {money(a.requested_amount)}</Muted>}
-              {a.status === 'requested' ? (
-                <Muted style={{ fontSize: 13 }}>Wants to pay it back over {a.months === 1 ? '1 salary' : `${a.months} salaries`}</Muted>
-              ) : (
-                a.status !== 'rejected' && !!a.recover_from && (
-                  <Muted style={{ fontSize: 13 }}>
-                    {money(a.monthly_amount)} a month from {monthName(a.recover_from)}
-                    {a.status === 'paid' ? ` · ${money(a.outstanding)} left` : ''}
-                  </Muted>
-                )
-              )}
-              {!!a.decision_note && <Muted>Note: {a.decision_note}</Muted>}
-              {(a.status === 'requested' || a.status === 'approved') &&
-                (own ? (
-                  <Muted style={{ fontSize: 12 }}>This is your own – someone else decides it.</Muted>
-                ) : (
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                    <Button title={a.status === 'approved' ? 'Cancel advance' : 'Reject'} variant="secondary" size="sm" icon="close" style={{ flex: 1 }} onPress={() => setOpen({ advance: a, step: 'reject' })} />
-                    {a.status === 'requested' ? (
-                      <Button title="Approve" variant="success" size="sm" icon="checkmark" style={{ flex: 1 }} onPress={() => setOpen({ advance: a, step: 'approve' })} />
-                    ) : (
-                      <Button title="Record payment" size="sm" icon="cash-outline" style={{ flex: 1 }} onPress={() => setOpen({ advance: a, step: 'pay' })} />
-                    )}
-                  </View>
-                ))}
-            </Item>
-          );
-        }}
-      />
-      {open && <AdvanceSheet {...open} onClose={() => setOpen(null)} />}
-    </>
-  );
+  return <List q={q} empty={done ? 'No decided advances yet' : 'No salary advances waiting'} render={(a) => <AdvanceCard advance={a} />} />;
 }
 
 /* ---------------- Cash close ---------------- */

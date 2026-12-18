@@ -12,6 +12,7 @@ import { Text } from '@/components/Text';
 import { Button, Card, ErrorView, Icon, Input, ListRow, Loading, Muted, Screen, Sheet, type IconName } from '@/components/ui';
 import { EntryRow, MoneyTile, ShareBar } from '@/components/accounts/parts';
 import { ExpenseSheet, IncomeSheet } from '@/components/accounts/EntrySheets';
+import { WalletSheet } from '@/components/accounts/TechnicianMoney';
 import { colors, radius } from '@/components/theme';
 
 /** Each place money sits keeps one colour, as on the web. */
@@ -22,21 +23,25 @@ export default function Accounts() {
   const { can } = useAuth();
   const canView = can('accounts.view');
   const q = useQuery({ queryKey: ['books', 'overview'], queryFn: () => api.get<Envelope<AccountsOverview>>('/books/overview').then((r) => r.data), enabled: canView });
-  const [adding, setAdding] = useState<'expense' | 'income' | 'payment' | null>(null);
+  const [adding, setAdding] = useState<'expense' | 'income' | 'payment' | 'wallet' | null>(null);
   const d = q.data;
 
   const actions = [
     can('payments.record') && { key: 'payment' as const, icon: 'cash-outline' as IconName, label: 'Record payment' },
     can('expenses.manage') && { key: 'expense' as const, icon: 'arrow-up-circle-outline' as IconName, label: 'Add expense' },
     can('expenses.manage') && { key: 'income' as const, icon: 'arrow-down-circle-outline' as IconName, label: 'Add income' },
-  ].filter(Boolean) as { key: 'payment' | 'expense' | 'income'; icon: IconName; label: string }[];
+    can('expenses.manage') && { key: 'wallet' as const, icon: 'wallet-outline' as IconName, label: 'Wallet money' },
+  ].filter(Boolean) as { key: 'payment' | 'expense' | 'income' | 'wallet'; icon: IconName; label: string }[];
 
   const pages = [
     canView && { icon: 'book-outline' as IconName, title: 'Day book', detail: 'Every rupee in and out, day by day', to: '/accounts/day-book', tone: colors.navy },
     (can('payments.record') || can('expenses.manage')) && { icon: 'arrow-down-outline' as IconName, title: 'Money received', detail: 'Payments on bills and income without a bill', to: '/accounts/received', tone: colors.green },
     canView && { icon: 'people-outline' as IconName, title: 'Customer dues', detail: 'Who owes you, and for how long', to: '/accounts/dues', tone: colors.red },
+    can('cash.verify') && { icon: 'wallet-outline' as IconName, title: 'Technician money', detail: 'Wallets, cash they hold, what you owe them', to: '/accounts/technicians', tone: colors.violet },
     can('expenses.manage') && { icon: 'arrow-up-outline' as IconName, title: 'Expenses', detail: 'What the business spent', to: '/accounts/expenses', tone: colors.amber },
     canView && { icon: 'trending-up-outline' as IconName, title: 'Profit & loss', detail: 'Did the business make money?', to: '/accounts/profit-loss', tone: colors.violet },
+    canView && { icon: 'swap-horizontal-outline' as IconName, title: 'Cash and bank moves', detail: 'Cash put in the bank, or taken out', to: '/accounts/transfers', tone: colors.sky },
+    canView && { icon: 'lock-closed-outline' as IconName, title: 'Close the office day', detail: 'Count the cash box and lock the day', to: '/accounts/day-close', tone: colors.navy },
   ].filter(Boolean) as { icon: IconName; title: string; detail: string; to: string; tone: string }[];
 
   return (
@@ -64,16 +69,18 @@ export default function Accounts() {
           <ListRow key={p.to} first={i === 0} icon={p.icon} title={p.title} detail={p.detail} tone={p.tone} onPress={() => router.push(p.to as never)} />
         ))}
       </Card>
-      <Muted style={{ fontSize: 12, textAlign: 'center' }}>Ledgers, the daily register and closing the day are on the web, under Accounts.</Muted>
+      <Muted style={{ fontSize: 12, textAlign: 'center' }}>Ledgers and the daily register are on the web, under Accounts.</Muted>
 
       {adding === 'expense' && <ExpenseSheet expense={null} onClose={() => setAdding(null)} />}
       {adding === 'income' && <IncomeSheet income={null} onClose={() => setAdding(null)} />}
+      {adding === 'wallet' && <WalletSheet type="topup" onClose={() => setAdding(null)} />}
       {adding === 'payment' && <BillPicker onClose={() => setAdding(null)} />}
     </Screen>
   );
 }
 
 function Summary({ d }: { d: AccountsOverview }) {
+  const techs = useAuth().can('cash.verify') ? '/accounts/technicians' : undefined;
   const { balances: b, receivables: owed } = d;
   const wallets = b.in_wallets ?? 0;
   const yours = b.cash + b.bank + b.with_technicians + wallets;
@@ -86,9 +93,9 @@ function Summary({ d }: { d: AccountsOverview }) {
       value: b.with_technicians,
       color: PLACE.tech,
       note: d.pending_cash_closes ? `${d.pending_cash_closes} handover${d.pending_cash_closes > 1 ? 's' : ''} to check` : 'Collected, not handed over yet',
-      to: d.pending_cash_closes ? '/approvals' : undefined,
+      to: d.pending_cash_closes ? '/approvals' : techs,
     },
-    ...(wallets ? [{ key: 'wallet', label: 'Office wallets', value: wallets, color: PLACE.wallet, note: 'Given to technicians for expenses' }] : []),
+    ...(wallets ? [{ key: 'wallet', label: 'Office wallets', value: wallets, color: PLACE.wallet, note: 'Given to technicians for expenses', to: techs }] : []),
   ];
   const scale = parts.reduce((a, p) => a + Math.max(0, p.value), 0) + Math.max(0, owed.total);
   const width = (v: number) => (v <= 0 || !scale ? 0 : Math.max(2.5, (v / scale) * 100));

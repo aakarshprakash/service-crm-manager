@@ -9,7 +9,7 @@ import { Button, Field, Input, Muted, Segmented, Sheet } from '@/components/ui';
 import { DateField, PickerField, SelectSheet } from '@/components/pickers';
 
 /** Everything an expense or income shows up in. */
-const BOOK_KEYS = [['expenses'], ['incomes'], ['books'], ['dashboard']];
+const BOOK_KEYS = [['expenses'], ['incomes'], ['books'], ['dashboard'], ['tech-money']];
 
 /** Not a real category: it puts the money in a technician's office wallet. It is an expense only once they spend it. */
 const WALLET_ADVANCE = -1;

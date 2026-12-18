@@ -6,7 +6,8 @@ import { api, ApiError, type Envelope } from '@/lib/api';
 import { useLookups } from '@/lib/hooks';
 import { money, today, toMajor, toMinor } from '@/lib/format';
 import { lineTaxes } from '@/lib/gst';
-import type { Estimate, Job } from '@/lib/types';
+import type { Customer, Estimate, Job } from '@/lib/types';
+import type { Enquiry } from '@/lib/enquiries';
 import { Text } from '@/components/Text';
 import { Button, Card, ErrorView, Field, Input, Loading, Muted, Row, Screen, Segmented } from '@/components/ui';
 import { Chip, DateField } from '@/components/pickers';
@@ -23,30 +24,33 @@ function addDays(iso: string, days: number): string {
 
 const GSTIN_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
-/** New estimate for a job (?job=ID), or edit one (?id=ID) while it is a draft or sent. Same fields and rules as the web. */
+/** New estimate for a job (?job=ID) or a customer (?customer=ID, from an enquiry with &enquiry=ID), or edit one (?id=ID) while it is a draft or sent. Same fields and rules as the web. */
 export default function EstimateFormScreen() {
-  const { id, job: jobId } = useLocalSearchParams<{ id?: string; job?: string }>();
+  const { id, job: jobId, customer: customerId, enquiry } = useLocalSearchParams<{ id?: string; job?: string; customer?: string; enquiry?: string }>();
   const existing = useQuery({ queryKey: ['estimate', id], queryFn: () => api.get<Envelope<Estimate>>(`/estimates/${id}`).then((r) => r.data), enabled: !!id });
   const fromJob = useQuery({ queryKey: ['job', jobId], queryFn: () => api.get<Envelope<Job>>(`/jobs/${jobId}`).then((r) => r.data), enabled: !id && !!jobId });
-  const q = id ? existing : fromJob;
-  if (q.isLoading) return <Loading />;
+  const fromCustomer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api.get<Envelope<{ customer: Customer }>>(`/customers/${customerId}`).then((r) => r.data), enabled: !id && !jobId && !!customerId });
+  const fromEnquiry = useQuery({ queryKey: ['enquiry', enquiry], queryFn: () => api.get<Envelope<Enquiry>>(`/enquiries/${enquiry}`).then((r) => r.data), enabled: !id && !!enquiry });
+  const q = id ? existing : jobId ? fromJob : fromCustomer;
+  if (q.isLoading || fromEnquiry.isLoading) return <Loading />;
   if (id && existing.data) return <Form key={existing.data.id} estimate={existing.data} />;
   if (!id && fromJob.data) return <Form job={fromJob.data} />;
-  return <ErrorView error={q.error ?? new Error('Open an estimate from its job.')} onRetry={q.refetch} />;
+  if (!id && !jobId && fromCustomer.data) return <Form customer={fromCustomer.data.customer} enquiry={fromEnquiry.data} />;
+  return <ErrorView error={q.error ?? new Error('Open an estimate from its job or customer.')} onRetry={q.refetch} />;
 }
 
-function Form({ estimate, job }: { estimate?: Estimate; job?: Job }) {
+function Form({ estimate, job, customer, enquiry }: { estimate?: Estimate; job?: Job; customer?: Customer; enquiry?: Enquiry }) {
   const qc = useQueryClient();
   const lookups = useLookups();
   const billing = lookups.data?.billing;
   const signature = lookups.data?.signature;
   const gstRegistered = !!billing?.gst_registered;
-  const customerId = estimate?.customer_id ?? job!.customer_id;
+  const customerId = estimate?.customer_id ?? job?.customer_id ?? customer!.id;
 
   const [estimateDate, setEstimateDate] = useState(estimate?.estimate_date ?? today());
   const [validUntil, setValidUntil] = useState(estimate ? estimate.valid_until ?? '' : addDays(today(), 15));
   const [subject, setSubject] = useState(
-    estimate?.subject ?? (job?.complaint_type?.name ? `${job.complaint_type.name}${job.customer_product ? ` – ${unitLabel(job.customer_product)}` : ''}` : ''),
+    estimate?.subject ?? enquiry?.product ?? (job?.complaint_type?.name ? `${job.complaint_type.name}${job.customer_product ? ` – ${unitLabel(job.customer_product)}` : ''}` : ''),
   );
   const [notes, setNotes] = useState(estimate?.notes ?? '');
   const [showSignature, setShowSignature] = useState(estimate ? estimate.show_signature : signature?.on_estimates ?? true);
@@ -54,7 +58,7 @@ function Form({ estimate, job }: { estimate?: Estimate; job?: Job }) {
   const [discount, setDiscount] = useState(estimate?.discount_amount ? toMajor(estimate.discount_amount) : '');
   const [gstChoice, setGstChoice] = useState<boolean | null>(estimate ? estimate.is_gst : null);
   const [inclusiveChoice, setInclusiveChoice] = useState<boolean | null>(estimate?.is_gst ? estimate.prices_include_gst : null);
-  const [gstin, setGstin] = useState(estimate?.customer_gstin ?? job?.customer?.gstin ?? '');
+  const [gstin, setGstin] = useState(estimate?.customer_gstin ?? job?.customer?.gstin ?? customer?.gstin ?? '');
   const [lines, setLines] = useState<Line[]>(() =>
     estimate?.items?.length
       ? estimate.items.map((i) => ({
@@ -96,8 +100,9 @@ function Form({ estimate, job }: { estimate?: Estimate; job?: Job }) {
     setError(null);
     const body = {
       customer_id: customerId,
-      job_id: estimate ? estimate.job_id : job!.id,
-      customer_product_id: estimate ? estimate.customer_product_id : job!.customer_product_id ?? job!.customer_product?.id ?? null,
+      job_id: estimate ? estimate.job_id : job?.id ?? null,
+      customer_product_id: estimate ? estimate.customer_product_id : job?.customer_product_id ?? job?.customer_product?.id ?? null,
+      ...(enquiry ? { enquiry_id: enquiry.id } : {}),
       estimate_date: estimateDate,
       valid_until: validUntil || null,
       subject: subject.trim() || null,
@@ -125,6 +130,7 @@ function Form({ estimate, job }: { estimate?: Estimate; job?: Job }) {
         : await api.post<Envelope<Estimate> & { message?: string }>('/estimates', body);
       toast.success(res.message ?? 'Estimate saved.');
       qc.invalidateQueries({ queryKey: ['estimates'] });
+      if (enquiry) [['enquiries'], ['enquiry']].forEach((queryKey) => qc.invalidateQueries({ queryKey }));
       qc.invalidateQueries({ queryKey: ['estimate', String(res.data.id)] });
       router.replace(`/estimate/${res.data.id}`);
     } catch (e) {
@@ -136,7 +142,7 @@ function Form({ estimate, job }: { estimate?: Estimate; job?: Job }) {
     }
   };
 
-  const customerName = estimate?.customer?.name ?? job?.customer?.name;
+  const customerName = estimate?.customer?.name ?? job?.customer?.name ?? customer?.name;
   const unit = estimate?.customer_product ?? job?.customer_product;
 
   return (

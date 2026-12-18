@@ -41,6 +41,21 @@ export default function AppLayout() {
       <Stack.Screen name="accounts/expenses" options={{ title: 'Expenses' }} />
       <Stack.Screen name="accounts/profit-loss" options={{ title: 'Profit & loss' }} />
       <Stack.Screen name="accounts/day-book" options={{ title: 'Day book' }} />
+      <Stack.Screen name="accounts/technicians" options={{ title: 'Technician money' }} />
+      <Stack.Screen name="accounts/technician/[id]" options={{ title: 'Technician money' }} />
+      <Stack.Screen name="accounts/transfers" options={{ title: 'Cash and bank moves' }} />
+      <Stack.Screen name="accounts/day-close" options={{ title: 'Close the office day' }} />
+      <Stack.Screen name="hr/advances" options={{ title: 'Salary advances' }} />
+      <Stack.Screen name="hr/employees" options={{ title: 'Employees' }} />
+      <Stack.Screen name="hr/employee/[id]" options={{ title: 'Employee' }} />
+      <Stack.Screen name="hr/payroll/index" options={{ title: 'Payroll' }} />
+      <Stack.Screen name="hr/payroll/[id]" options={{ title: 'Payroll' }} />
+      <Stack.Screen name="hr/payroll/slip" options={{ title: 'Payslip' }} />
+      <Stack.Screen name="enquiries" options={{ title: 'Enquiries' }} />
+      <Stack.Screen name="enquiry/[id]" options={{ title: 'Enquiry' }} />
+      <Stack.Screen name="estimates" options={{ title: 'Estimates' }} />
+      <Stack.Screen name="bill/new" options={{ title: 'Walk-in bill' }} />
+      <Stack.Screen name="assets" options={{ title: 'Tools and devices' }} />
       <Stack.Screen name="customers" options={{ title: 'Customers' }} />
       <Stack.Screen name="customer/[id]" options={{ title: 'Customer' }} />
       <Stack.Screen name="stock" options={{ title: 'Stock' }} />

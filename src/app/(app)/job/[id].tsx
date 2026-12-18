@@ -112,7 +112,14 @@ export default function JobDetail() {
               <Text style={{ fontSize: 17, fontWeight: '700', color: colors.brand }}>{c?.name}</Text>
             </Pressable>
             {!!c?.crm_id && <Muted style={{ fontSize: 12 }}>Customer ID {c.crm_id}</Muted>}
-            <Text style={{ color: colors.text }}>{c?.phone}{c?.alt_phone ? ` · ${c.alt_phone}` : ''}</Text>
+            <Text style={{ color: colors.text }}>{c?.phone}</Text>
+            {!!c?.alt_phone && (
+              <Pressable onPress={() => Linking.openURL(`tel:${c.alt_phone}`)} hitSlop={6} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ color: colors.text }}>{c.alt_phone}</Text>
+                <Icon name="call-outline" size={15} color={colors.brand} />
+                <Text style={{ color: colors.brand, fontSize: 13, fontWeight: '600' }}>Call other number</Text>
+              </Pressable>
+            )}
             {!!(c?.address || c?.city) && <Muted>{[c?.address, c?.city, c?.pincode].filter(Boolean).join(', ')}</Muted>}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>

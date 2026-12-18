@@ -396,6 +396,7 @@ export interface StockRow {
   reorder_level: number;
   unit_price: number;
   quantity_available: number | string;
+  branch_id: number;
   branch_name: string;
   is_low: number | boolean;
 }
@@ -417,6 +418,7 @@ export interface Lookups {
     gst_registered: boolean;
     gstin_valid?: boolean;
     walkin_bills: 'gst' | 'non_gst';
+    walkin_prices?: 'before_gst' | 'include_gst' | null;
     job_bills?: 'gst' | 'non_gst' | null;
     service_rate?: number;
     part_rate?: number;
