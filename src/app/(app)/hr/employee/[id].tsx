@@ -11,9 +11,10 @@ import { AdvanceCard } from '@/components/AdvanceCard';
 import { NewAdvanceSheet } from '@/components/AdvanceSheet';
 import { toast } from '@/components/toast';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 /** One employee: how to reach them, what they are paid, leave left, advances, payslips and papers. */
-export default function Employee() {
+function Employee() {
   const p = useLocalSearchParams<{ id: string; name?: string }>();
   const q = useQuery({ queryKey: ['employee', p.id], queryFn: () => api.get<Envelope<EmployeeDetail>>(`/hr/employees/${p.id}`).then((r) => r.data) });
   const [giving, setGiving] = useState(false);
@@ -125,3 +126,5 @@ export default function Employee() {
     </>
   );
 }
+
+export default withAbility('payroll.manage', Employee);

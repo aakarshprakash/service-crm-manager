@@ -11,12 +11,13 @@ import { Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Row, Scree
 import { Chip } from '@/components/pickers';
 import { toast } from '@/components/toast';
 import { colors, radius } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 type LineType = 'earning' | 'deduction';
 const QUICK: Record<LineType, string[]> = { earning: ['Bonus', 'Incentive', 'Overtime', 'Arrears'], deduction: ['Fine', 'Loss or damage', 'Excess paid earlier'] };
 
 /** One payslip: how the net pay is worked out, and this month's extras and cuts while it is a draft. */
-export default function Slip() {
+function Slip() {
   const p = useLocalSearchParams<{ run: string; slip: string }>();
   const qc = useQueryClient();
   const key = ['payroll', p.run];
@@ -181,3 +182,5 @@ function DaysSheet({ slip: s, onClose }: { slip: SalarySlip; onClose: () => void
     </Sheet>
   );
 }
+
+export default withAbility('payroll.manage', Slip);

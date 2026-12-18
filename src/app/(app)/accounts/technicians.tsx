@@ -11,6 +11,7 @@ import { Button, Card, Empty, ErrorView, Icon, Loading, Muted, Screen } from '@/
 import { MoneyTile } from '@/components/accounts/parts';
 import { PayTechnicianSheet, WalletSheet } from '@/components/accounts/TechnicianMoney';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 interface Holder {
   technician: Named & { branch: string | null };
@@ -19,7 +20,7 @@ interface Holder {
 }
 
 /** Every technician's two pots: cash they collected and still hold, and the office wallet for expenses. */
-export default function TechnicianMoney() {
+function TechnicianMoney() {
   const { can } = useAuth();
   const manages = can('expenses.manage');
   const [sheet, setSheet] = useState<'wallet' | 'pay' | null>(null);
@@ -94,3 +95,5 @@ function Pot({ label, value, tone }: { label: string; value: number; tone: strin
     </View>
   );
 }
+
+export default withAbility('cash.verify', TechnicianMoney);

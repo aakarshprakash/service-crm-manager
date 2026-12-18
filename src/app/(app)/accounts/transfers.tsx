@@ -10,6 +10,7 @@ import { Button, Card, Field, Icon, Input, Muted, Sheet } from '@/components/ui'
 import { DateField } from '@/components/pickers';
 import { ListHead, PagedList, usePaged } from '@/components/PagedList';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 type Direction = 'cash_to_bank' | 'bank_to_cash';
 interface Transfer {
@@ -24,7 +25,7 @@ interface Transfer {
 const KEYS = [['transfers'], ['books'], ['office-close']];
 
 /** Cash put in the bank, and cash taken out of it. Neither is money earned or spent. */
-export default function Transfers() {
+function Transfers() {
   const manages = useAuth().can('expenses.manage');
   const list = usePaged<Transfer>(['transfers'], '/books/transfers');
   const [adding, setAdding] = useState<Direction | null>(null);
@@ -102,3 +103,5 @@ function TransferSheet({ direction, onClose }: { direction: Direction; onClose: 
     </Sheet>
   );
 }
+
+export default withAbility('accounts.view', Transfers);

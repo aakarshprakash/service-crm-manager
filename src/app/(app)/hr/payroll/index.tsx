@@ -10,9 +10,10 @@ import { Badge, Button, Icon, Muted, Sheet } from '@/components/ui';
 import { PickerField, SelectSheet } from '@/components/pickers';
 import { ListHead, PagedList, usePaged } from '@/components/PagedList';
 import { colors, radius } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 /** Each month's salaries: worked out as a draft, checked, finalized, then paid. */
-export default function Payroll() {
+function Payroll() {
   const list = usePaged<PayrollRun>(['payroll'], '/hr/payroll');
   const [running, setRunning] = useState(false);
   return (
@@ -68,3 +69,5 @@ function RunSheet({ done, onClose }: { done: string[]; onClose: () => void }) {
     </Sheet>
   );
 }
+
+export default withAbility('payroll.manage', Payroll);

@@ -10,11 +10,12 @@ import { ListHead, PagedList, SearchBox, usePaged } from '@/components/PagedList
 import { AdvanceCard } from '@/components/AdvanceCard';
 import { NewAdvanceSheet } from '@/components/AdvanceSheet';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 const FILTERS = ['requested', 'approved', 'paid', 'closed', 'rejected'] as const;
 
 /** Salary given before payday: what is asked for, what is to be paid, and what is still to be taken back. */
-export default function SalaryAdvances() {
+function SalaryAdvances() {
   const [status, setStatus] = useState<(typeof FILTERS)[number] | ''>('');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
@@ -42,3 +43,5 @@ export default function SalaryAdvances() {
     </View>
   );
 }
+
+export default withAbility('payroll.manage', SalaryAdvances);

@@ -4,13 +4,14 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Envelope } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useApiMutation } from '@/lib/hooks';
+import { useApiMutation, useStaffOptions } from '@/lib/hooks';
 import { date, METHOD_LABEL, money } from '@/lib/format';
 import type { Named, WalletBalance, WalletRow } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, Empty, ErrorView, Icon, Loading, Muted, Screen, Segmented, type IconName } from '@/components/ui';
 import { PayTechnicianSheet, TECH_MONEY_KEYS, WalletSheet } from '@/components/accounts/TechnicianMoney';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 type Entry = WalletRow & { id: number; by: string | null; balance: number };
 interface Statement {
@@ -28,13 +29,16 @@ interface CashLedger {
 const FIRST = 30;
 
 /** One technician's wallet and cash balance, with every entry and what the office can do about it. */
-export default function TechnicianAccount() {
+function TechnicianAccount() {
   const p = useLocalSearchParams<{ id: string; name?: string; tab?: string }>();
   const id = Number(p.id);
   const [tab, setTab] = useState<'wallet' | 'cash'>(p.tab === 'cash' ? 'cash' : 'wallet');
+  // Opened from a link or a notification: the name comes from the staff list.
+  const staff = useStaffOptions('technician');
+  const name = p.name ?? staff.data?.find((s) => s.id === id)?.name;
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: p.name ?? 'Technician' }} />
+      <Stack.Screen options={{ title: name ?? 'Technician' }} />
       <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <Segmented
           value={tab}
@@ -176,3 +180,5 @@ function Cash({ id }: { id: number }) {
 function ShowMore({ total, shown, onPress }: { total: number; shown: number; onPress: () => void }) {
   return total > shown ? <Button title={`Show more (${total - shown} left)`} variant="ghost" onPress={onPress} /> : null;
 }
+
+export default withAbility('cash.verify', TechnicianAccount);

@@ -9,6 +9,7 @@ import { Badge, Muted } from '@/components/ui';
 import { Chip } from '@/components/pickers';
 import { ListHead, PagedList, SearchBox, usePaged } from '@/components/PagedList';
 import { colors, radius } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 const FILTERS: { value: Stage | 'current'; label: string }[] = [
   { value: 'current', label: 'Everyone now' },
@@ -18,7 +19,7 @@ const FILTERS: { value: Stage | 'current'; label: string }[] = [
 ];
 
 /** Everyone on the staff, with what they do and what they are paid. */
-export default function Employees() {
+function Employees() {
   const [stage, setStage] = useState<Stage | 'current'>('current');
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 350);
@@ -82,3 +83,5 @@ export default function Employees() {
     </View>
   );
 }
+
+export default withAbility('payroll.manage', Employees);

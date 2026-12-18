@@ -10,6 +10,7 @@ import { Button, Card, ErrorView, Field, Input, Loading, Muted, Row, Screen } fr
 import { DateField } from '@/components/pickers';
 import { CountCash } from '@/components/CountCash';
 import { colors, radius } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 interface Flows {
   counter_receipts: number;
@@ -56,7 +57,7 @@ const STEPS: { key: keyof Flows; label: string; sign: '+' | '−' }[] = [
 ];
 
 /** End of the office day: count the cash, see if it matches, and lock the day's entries. */
-export default function DayClose() {
+function DayClose() {
   const [day, setDay] = useState(today());
   const q = useQuery({ queryKey: ['office-close', day], queryFn: () => api.get<Envelope<Preview>>('/books/day-close', { date: day }).then((r) => r.data) });
   const p = q.data;
@@ -180,3 +181,5 @@ function Closed({ close: c }: { close: Close }) {
     </Card>
   );
 }
+
+export default withAbility('accounts.view', DayClose);

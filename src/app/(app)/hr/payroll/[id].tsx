@@ -11,6 +11,7 @@ import { Badge, Button, Card, ErrorView, Icon, Loading, Muted, Screen, Sheet } f
 import { MoneyTile } from '@/components/accounts/parts';
 import { MoneyFields, moneyForm } from '@/components/MoneyFields';
 import { colors, radius } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 const WHY = { no_salary: 'no salary set', left_out: 'left out by you', new: 'salary set after this draft was made' };
 const STEP_TEXT: Record<PayrollRun['status'], string> = {
@@ -20,7 +21,7 @@ const STEP_TEXT: Record<PayrollRun['status'], string> = {
 };
 
 /** One month's payroll: check each payslip, finalize, then mark it paid. */
-export default function PayrollMonth() {
+function PayrollMonth() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const key = ['payroll', id];
@@ -57,7 +58,7 @@ export default function PayrollMonth() {
       <Screen refreshing={q.isRefetching} onRefresh={q.refetch}>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Muted>To pay {slips.length === 1 ? '1 employee' : `${slips.length} employees`}</Muted>
+            <Muted>{run.status === 'paid' ? 'Paid to' : run.status === 'draft' ? 'Draft for' : 'To pay'} {slips.length === 1 ? '1 employee' : `${slips.length} employees`}</Muted>
             <Badge raw text={RUN_STATUS[run.status].text} tone={RUN_STATUS[run.status].tone} />
           </View>
           <Text style={{ fontSize: 30, fontWeight: '800', color: colors.navy }}>{money(run.total_net)}</Text>
@@ -143,3 +144,5 @@ function PaySheet({ run, onClose }: { run: PayrollRun; onClose: () => void }) {
     </Sheet>
   );
 }
+
+export default withAbility('payroll.manage', PayrollMonth);

@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { fieldError, useApiMutation, useStaffOptions } from '@/lib/hooks';
 import { date, label, today } from '@/lib/format';
 import { addDays } from '@/lib/accounts';
+import { pickDate } from '@/components/pickers';
 import { Text } from '@/components/Text';
 import { Button, Empty, ErrorView, Field, Icon, Input, Loading, Muted, Segmented, Sheet, StatTile } from '@/components/ui';
 import { colors, dayTone, radius } from '@/components/theme';
@@ -38,7 +39,10 @@ function Attendance() {
       <Pressable onPress={() => setDay(addDays(day, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Day before">
         <Icon name="chevron-back" size={22} color={colors.brand} />
       </Pressable>
-      <Text style={{ flex: 1, textAlign: 'center', fontWeight: '700', color: colors.text }}>{isToday ? `Today, ${date(day)}` : date(day)}</Text>
+      <Pressable onPress={() => pickDate(day, setDay, today())} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }} accessibilityRole="button" accessibilityLabel="Choose a day">
+        <Text style={{ fontWeight: '700', color: colors.text }}>{isToday ? `Today, ${date(day)}` : date(day)}</Text>
+        <Icon name="calendar-outline" size={16} color={colors.brand} />
+      </Pressable>
       <Pressable disabled={isToday} onPress={() => setDay(addDays(day, 1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Day after">
         <Icon name="chevron-forward" size={22} color={isToday ? colors.border : colors.brand} />
       </Pressable>
@@ -79,7 +83,7 @@ function Attendance() {
         return (
           <View style={{ backgroundColor: '#fff', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.user.punch_status === 'in' ? colors.accent : colors.border }} />
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: isToday && r.user.punch_status === 'in' ? colors.accent : colors.border }} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: '700', color: colors.text }}>{r.user.name}</Text>
                 <Muted style={{ fontSize: 12 }}>
