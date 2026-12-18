@@ -14,6 +14,7 @@ import { Chip } from '@/components/pickers';
 import { MoneyTile, PeriodChips } from '@/components/accounts/parts';
 import { IncomeSheet } from '@/components/accounts/EntrySheets';
 import { colors, radius, shadow } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 const METHODS = [
   { value: '', label: 'Any method' },
@@ -25,7 +26,7 @@ const METHODS = [
 ];
 
 /** Money received: payments against bills (any method, office or on site), and income without a bill. */
-export default function Received() {
+function Received() {
   const { can } = useAuth();
   const tabs = [can('payments.record') && { value: 'bills' as const, label: 'On bills' }, can('expenses.manage') && { value: 'other' as const, label: 'Without a bill' }].filter(Boolean) as {
     value: 'bills' | 'other';
@@ -201,3 +202,5 @@ function OtherIncome({ range, method, search }: ListProps) {
     </>
   );
 }
+
+export default withAbility(['payments.record', 'expenses.manage'], Received);

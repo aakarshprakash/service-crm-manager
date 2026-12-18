@@ -134,7 +134,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       onUnauthenticated?.(json?.message);
     }
     const message =
-      res.status === 429 ? 'Too many attempts. Wait a minute and try again.' : json?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : 'Request failed.');
+      res.status === 429 ? 'Too many attempts. Wait a minute and try again.' : res.status === 403 && (!json?.message || json.message === 'This action is unauthorized.') ? 'Your role can’t do this. Ask an admin if you need it.' : json?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : 'Request failed.');
     throw new ApiError(res.status, message, json?.errors ?? {});
   }
   return json as T;

@@ -251,9 +251,47 @@ export interface Job {
   voice_notes?: VoiceNote[];
   status_history?: { id: number; status: JobStatus; remarks: string | null; changed_at: string; user?: Named | null }[];
   invoice?: Invoice | null;
+  /** Every bill of the job, oldest first. */
+  invoices?: (Invoice & { is_prebill?: boolean })[];
   review?: { rating: number; comment: string | null } | null;
   parent?: { id: number; crm_call_id: string; status: JobStatus } | null;
   follow_ups?: { id: number; crm_call_id: string; status: JobStatus }[];
+}
+
+/** The office wallet: money given only for expenses, apart from the cash handed over. */
+export interface WalletBalance {
+  balance: number;
+  /** Kept for expenses waiting for approval. */
+  held: number;
+  available: number;
+}
+
+export interface WalletRow {
+  key: string;
+  type: 'topup' | 'return' | 'expense';
+  status: 'pending' | 'approved' | null;
+  date: string;
+  /** For an expense, only the part the wallet pays. */
+  amount: number;
+  claim_amount: number | null;
+  method: string | null;
+  reference_no: string | null;
+  category: string | null;
+  note: string | null;
+  call_id: string | null;
+  job_id?: number | null;
+}
+
+/** One day of a wallet, shown beside that day's cash close. */
+export interface WalletDay {
+  opening: number;
+  added: number;
+  returned: number;
+  spent: number;
+  closing: number;
+  held: number;
+  rows: WalletRow[];
+  now: WalletBalance;
 }
 
 export interface ExpenseClaim {
@@ -261,6 +299,8 @@ export interface ExpenseClaim {
   user_id: number;
   claim_date: string;
   amount: number;
+  /** The part their office wallet pays; the rest comes off the cash they hand over. Missing on older servers. */
+  wallet_amount?: number;
   paid_from: 'cash_in_hand' | 'own_money';
   description: string | null;
   receipt_url: string | null;
@@ -312,10 +352,26 @@ export interface CashClose {
   force_closed: boolean;
   submitted_at: string;
   verified_at: string | null;
+  technician_id: number;
+  /** The technician's latest hand-over holds all the cash; an older one is only counted. */
+  is_latest?: boolean;
+  latest_close_date?: string | null;
+  latest_waiting?: boolean;
   technician?: Named & { phone?: string };
   branch?: Named | null;
   verifier?: Named | null;
   deposits?: { id: number; amount: number; deposited_to: string; reference_no: string | null; deposit_date: string }[];
+}
+
+/** What a hand-over is made of. Claims waiting for approval are listed but not yet taken off. */
+export interface CashSummary {
+  expense_claims?: {
+    id: number; claim_date: string; amount: number; claim_amount?: number; wallet_amount?: number; status: 'pending' | 'approved';
+    category: string | null; job_id: number | null; call_id: string | null; description: string | null; receipt_url?: string | null;
+  }[];
+  office_expenses?: { id: number; expense_date: string; amount: number; category: string | null; description: string | null; paid_to?: string | null }[];
+  /** Cash and cheques taken after the day was handed over: they go on the next hand-over. */
+  after_close?: number;
 }
 
 export interface CashPayment {
@@ -326,6 +382,7 @@ export interface CashPayment {
   reference_no: string | null;
   paid_at: string;
   call_id: string | null;
+  job_id?: number | null;
   customer: string | null;
 }
 
@@ -339,6 +396,7 @@ export interface StockRow {
   reorder_level: number;
   unit_price: number;
   quantity_available: number | string;
+  branch_id: number;
   branch_name: string;
   is_low: number | boolean;
 }
@@ -360,6 +418,7 @@ export interface Lookups {
     gst_registered: boolean;
     gstin_valid?: boolean;
     walkin_bills: 'gst' | 'non_gst';
+    walkin_prices?: 'before_gst' | 'include_gst' | null;
     job_bills?: 'gst' | 'non_gst' | null;
     service_rate?: number;
     part_rate?: number;
@@ -555,7 +614,7 @@ export interface DayBookRow {
 export interface AccountsOverview {
   month: { income: number; gst: number; expense: number; net: number; income_by_source: { job: number; walk_in: number; other?: number }; expense_by_category: Record<string, number> };
   last_month: { income: number; gst: number; expense: number; net: number };
-  balances: { cash: number; bank: number; with_technicians: number };
+  balances: { cash: number; bank: number; with_technicians: number; /** In technicians' office wallets. */ in_wallets?: number };
   receivables: { total: number; customers: number; buckets: { d0_30: number; d31_60: number; d61_90: number; d90_plus: number } };
   pending_cash_closes: number;
   recent: DayBookRow[];
@@ -631,4 +690,25 @@ export interface Income {
 /** A payment against a bill, as the receipts list returns it (GET /payments). */
 export interface Receipt extends Payment {
   invoice?: { id: number; invoice_number: string; customer?: Named | null } | null;
+}
+
+/** Salary given before payday. It comes off the next salaries by itself. */
+export interface SalaryAdvance {
+  id: number;
+  user_id: number;
+  requested_amount: number;
+  amount: number;
+  outstanding: number;
+  recovered: number;
+  reason: string | null;
+  status: 'requested' | 'approved' | 'rejected' | 'cancelled' | 'paid' | 'closed';
+  months: number;
+  monthly_amount: number;
+  recover_from: string | null;
+  decision_note: string | null;
+  paid_on: string | null;
+  created_at: string;
+  user?: { id: number; name: string };
+  decider?: { id: number; name: string } | null;
+  monthly_salary?: number;
 }

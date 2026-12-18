@@ -10,9 +10,10 @@ import { Text } from '@/components/Text';
 import { Badge, Empty, ErrorView, Icon, Input, Loading, Muted, Sheet } from '@/components/ui';
 import { MoneyTile } from '@/components/accounts/parts';
 import { colors, radius, shadow } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 /** Customers who still owe money, and for how long (by bill date). */
-export default function Dues() {
+function Dues() {
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 350);
   const [open, setOpen] = useState<DueRow | null>(null);
@@ -129,3 +130,5 @@ function CustomerBills({ row, onClose }: { row: DueRow; onClose: () => void }) {
     </Sheet>
   );
 }
+
+export default withAbility('accounts.view', Dues);

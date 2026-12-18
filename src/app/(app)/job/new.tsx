@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, ApiError, type Envelope, type Paginated } from '@/lib/api';
 import { useDebounced, useLookups, useStaffOptions } from '@/lib/hooks';
 import type { Customer, CustomerProduct, Job } from '@/lib/types';
+import type { Enquiry } from '@/lib/enquiries';
 import { Text } from '@/components/Text';
 import { Button, Card, Field, Icon, Input, Muted, Screen, Segmented } from '@/components/ui';
 import { DateTimeField, PickerField, SelectSheet, type Option } from '@/components/pickers';
@@ -25,7 +26,7 @@ function nextHour(): Date {
 
 /** Log a customer complaint as a job card: customer, unit, complaint, visit and technician (same fields as the web). */
 export default function NewJob() {
-  const preset = useLocalSearchParams<{ customer_id?: string }>().customer_id;
+  const { customer_id: preset, enquiry_id: enquiryId } = useLocalSearchParams<{ customer_id?: string; enquiry_id?: string }>();
   const lookups = useLookups();
   const techs = useStaffOptions('technician');
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -76,6 +77,13 @@ export default function NewJob() {
     if (preset) choose(Number(preset)).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
+
+  // Booked from an enquiry: start with what they said on the call.
+  const enquiry = useQuery({ queryKey: ['enquiry', enquiryId], queryFn: () => api.get<Envelope<Enquiry>>(`/enquiries/${enquiryId}`).then((r) => r.data), enabled: !!enquiryId }).data;
+  useEffect(() => {
+    const said = enquiry && [enquiry.product, enquiry.details].filter(Boolean).join(': ');
+    if (said) setForm((x) => (x.complaint_details ? x : { ...x, complaint_details: said }));
+  }, [enquiry]);
 
   const results = useQuery({
     queryKey: ['customer-search', q],
@@ -167,6 +175,8 @@ export default function NewJob() {
         service_location_id: form.service_location_id,
         branch_id: form.branch_id,
         external_call_id: form.external_call_id.trim() || null,
+        // Booked from an enquiry: that enquiry is marked converted.
+        ...(enquiryId ? { enquiry_id: Number(enquiryId) } : {}),
       });
       if (res.meta?.auto_assign && !res.meta.auto_assign.assigned) toast.info(res.message ?? 'Job created but not assigned.');
       else toast.success(res.message ?? 'Job created.');

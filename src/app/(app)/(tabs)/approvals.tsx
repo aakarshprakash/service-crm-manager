@@ -8,14 +8,16 @@ import { useApprovalCounts, useApprovalKinds, useJobRequests, type ApprovalKind 
 import { JobDecision } from '@/components/JobDecision';
 import { fieldError, useApiMutation } from '@/lib/hooks';
 import { date, money, num, relative } from '@/lib/format';
-import type { CashClose, ExpenseClaim, LeaveRequest } from '@/lib/types';
+import type { CashClose, ExpenseClaim, LeaveRequest, SalaryAdvance } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Empty, ErrorView, Field, Icon, Input, Loading, Muted, Segmented, Sheet } from '@/components/ui';
 import { Chip } from '@/components/pickers';
+import { ClaimSheet, walletSplit } from '@/components/ClaimSheet';
+import { AdvanceCard } from '@/components/AdvanceCard';
 import { colors, radius, shadow } from '@/components/theme';
 
-const TITLE: Record<ApprovalKind, string> = { jobs: 'Jobs', claims: 'Expenses', leave: 'Leave', cash: 'Cash' };
-const HEADING: Record<ApprovalKind, string> = { jobs: 'Job requests', claims: 'Expense claims', leave: 'Leave requests', cash: 'Cash closes' };
+const TITLE: Record<ApprovalKind, string> = { jobs: 'Jobs', claims: 'Expenses', leave: 'Leave', advances: 'Advances', cash: 'Cash' };
+const HEADING: Record<ApprovalKind, string> = { jobs: 'Job requests', claims: 'Expense claims', leave: 'Leave requests', advances: 'Salary advances', cash: 'Cash closes' };
 
 export default function Approvals() {
   const kinds = useApprovalKinds();
@@ -28,13 +30,13 @@ export default function Approvals() {
     if (p.tab && kinds.includes(p.tab as ApprovalKind)) setKind(p.tab as ApprovalKind);
   }, [p.tab, p.at, kinds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!kinds.length) return <Empty icon="lock-closed-outline" title="Nothing to approve" message="Your role doesn’t approve job requests, expenses, leave or cash." />;
+  if (!kinds.length) return <Empty icon="lock-closed-outline" title="Nothing to approve" message="Your role doesn’t approve job requests, expenses, leave, advances or cash." />;
 
   return (
     <View style={{ flex: 1 }}>
       <View style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: colors.border, padding: 12, paddingBottom: 6, gap: 8 }}>
         {kinds.length > 1 ? (
-          <Segmented value={kind} onChange={setKind} options={kinds.map((k) => ({ value: k, label: TITLE[k], count: counts[k] || undefined }))} />
+          <Segmented value={kind} onChange={setKind} columns={kinds.length > 4 ? 3 : undefined} options={kinds.map((k) => ({ value: k, label: TITLE[k], count: counts[k] || undefined }))} />
         ) : (
           <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, paddingHorizontal: 4 }}>{HEADING[kind]}</Text>
         )}
@@ -48,6 +50,7 @@ export default function Approvals() {
       {kind === 'jobs' && <JobRequests />}
       {kind === 'claims' && <Claims done={done} />}
       {kind === 'leave' && <Leave done={done} />}
+      {kind === 'advances' && <Advances done={done} />}
       {kind === 'cash' && <Cash done={done} />}
     </View>
   );
@@ -150,6 +153,7 @@ function Claims({ done }: { done: boolean }) {
                   {c.category?.name}
                   {c.job ? ` · ${c.job.crm_call_id}` : ''}
                 </Text>
+                {!!c.wallet_amount && c.status !== 'rejected' && <Text style={{ color: colors.violet, fontSize: 12, fontWeight: '600' }}>{walletSplit(c)}</Text>}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Muted style={{ fontSize: 12, flex: 1 }}>
                     {date(c.claim_date)}
@@ -163,85 +167,6 @@ function Claims({ done }: { done: boolean }) {
       />
       {open && <ClaimSheet claim={open} onClose={() => setOpen(null)} />}
     </>
-  );
-}
-
-const METHODS = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'upi', label: 'UPI' },
-  { value: 'bank_transfer', label: 'Bank' },
-  { value: 'cheque', label: 'Cheque' },
-] as const;
-
-function ClaimSheet({ claim, onClose }: { claim: ExpenseClaim; onClose: () => void }) {
-  const [action, setAction] = useState<'approve' | 'reject' | null>(null);
-  const [method, setMethod] = useState<(typeof METHODS)[number]['value']>('cash');
-  const [note, setNote] = useState('');
-  const [zoom, setZoom] = useState(false);
-  const m = useApiMutation(
-    (a: 'approve' | 'reject') => api.post(`/expense-claims/${claim.id}/${a}`, a === 'approve' ? { payment_method: claim.paid_from === 'own_money' ? method : undefined, note: note || undefined } : { note }),
-    { invalidate: [['expense-claims'], ['dashboard']], toastValidation: false, onSuccess: onClose },
-  );
-  const pending = claim.status === 'pending';
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={`${claim.user?.name ?? 'Claim'} · ${money(claim.amount)}`}
-      footer={
-        pending ? (
-          action ? (
-            <>
-              <Button title="Back" variant="secondary" onPress={() => setAction(null)} style={{ flex: 1 }} />
-              <Button title={action === 'approve' ? 'Approve' : 'Reject'} variant={action === 'approve' ? 'success' : 'danger'} loading={m.isPending} disabled={action === 'reject' && !note.trim()} onPress={() => m.mutate(action)} style={{ flex: 1 }} />
-            </>
-          ) : (
-            <>
-              <Button title="Reject" variant="secondary" icon="close" onPress={() => setAction('reject')} style={{ flex: 1 }} />
-              <Button title="Approve" variant="success" icon="checkmark" onPress={() => setAction('approve')} style={{ flex: 1 }} />
-            </>
-          )
-        ) : undefined
-      }
-    >
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
-          {claim.category?.name} · {date(claim.claim_date)}
-        </Text>
-        {claim.job && (
-          <Pressable onPress={() => { onClose(); router.push(`/job/${claim.job!.id}`); }}>
-            <Text style={{ color: colors.brand }}>Job {claim.job.crm_call_id} ›</Text>
-          </Pressable>
-        )}
-        {claim.description ? <Text style={{ color: colors.text, marginTop: 4 }}>“{claim.description}”</Text> : null}
-        {!pending && (
-          <Text style={{ color: claim.status === 'rejected' ? colors.red : colors.green, marginTop: 4 }}>
-            {claim.status === 'rejected' ? 'Rejected' : 'Approved'}
-            {claim.decider ? ` by ${claim.decider.name}` : ''}
-            {claim.decision_note ? ` – ${claim.decision_note}` : ''}
-          </Text>
-        )}
-      </View>
-      {claim.receipt_url ? (
-        <Pressable onPress={() => setZoom((z) => !z)} accessibilityLabel="Receipt photo, tap to enlarge">
-          <Image source={{ uri: claim.receipt_url }} style={{ width: '100%', height: zoom ? 460 : 220, borderRadius: radius.sm, backgroundColor: colors.bg }} resizeMode="contain" />
-        </Pressable>
-      ) : (
-        <Muted>No receipt photo attached.</Muted>
-      )}
-      {action === 'approve' && claim.paid_from === 'own_money' && (
-        <Field label="Reimbursed by" required error={fieldError(m.error, 'payment_method')}>
-          <Segmented value={method} onChange={setMethod} options={METHODS.map((x) => ({ ...x }))} />
-        </Field>
-      )}
-      {action === 'approve' && claim.paid_from === 'cash_in_hand' && <Muted>Booked as an expense and taken off what they hand over. If they spent more than they hold, the office owes them the rest.</Muted>}
-      {action === 'reject' && claim.paid_from === 'cash_in_hand' && <Text style={{ color: colors.amber }}>It comes off their balance: they hand over that much more, or the office owes them that much less.</Text>}
-      {action && (
-        <Field label={action === 'approve' ? 'Note (optional)' : 'Reason'} required={action === 'reject'} error={fieldError(m.error, 'note') ?? fieldError(m.error, 'claim')}>
-          <Input value={note} onChangeText={setNote} multiline maxLength={300} autoFocus={action === 'reject'} />
-        </Field>
-      )}
-    </Sheet>
   );
 }
 
@@ -308,6 +233,13 @@ function LeaveSheet({ leave, status, onClose }: { leave: LeaveRequest; status: '
   );
 }
 
+/* ---------------- Salary advances ---------------- */
+
+function Advances({ done }: { done: boolean }) {
+  const q = usePaged<SalaryAdvance>('salary-advances', '/hr/salary-advances', { status: done ? 'paid,closed,rejected' : 'requested,approved' });
+  return <List q={q} empty={done ? 'No decided advances yet' : 'No salary advances waiting'} render={(a) => <AdvanceCard advance={a} />} />;
+}
+
 /* ---------------- Cash close ---------------- */
 
 function Cash({ done }: { done: boolean }) {
@@ -317,7 +249,9 @@ function Cash({ done }: { done: boolean }) {
       q={q}
       empty={done ? 'No verified closes yet' : 'No cash closes to verify'}
       render={(c) => {
-        const mismatch = c.amount_confirmed !== c.expected_in_hand;
+        // Below zero the office owes them, so there is nothing to hand over: that is not a difference.
+        const due = Math.max(0, c.expected_in_hand);
+        const mismatch = c.amount_confirmed !== due;
         return (
           <Item onPress={() => router.push(`/cash/${c.id}`)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -326,7 +260,7 @@ function Cash({ done }: { done: boolean }) {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Muted style={{ flex: 1 }}>
-                {date(c.close_date)} · expected {money(c.expected_in_hand)}
+                {date(c.close_date)} · {c.expected_in_hand < 0 ? `office owes ${money(-c.expected_in_hand)}` : `expected ${money(due)}`}
               </Muted>
               {c.status !== 'submitted' && <Badge text={c.status} />}
             </View>
@@ -334,7 +268,7 @@ function Cash({ done }: { done: boolean }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Icon name="warning-outline" size={16} color={colors.amber} />
                 <Text style={{ color: colors.amber, fontSize: 13, fontWeight: '600' }}>
-                  {c.amount_confirmed < c.expected_in_hand ? 'Short' : 'Excess'} by {money(Math.abs(c.amount_confirmed - c.expected_in_hand))}
+                  {c.amount_confirmed < due ? 'Short' : 'Extra'} by {money(Math.abs(c.amount_confirmed - due))}
                 </Text>
               </View>
             )}

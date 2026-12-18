@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { useApprovalCounts, useApprovalKinds, type ApprovalKind } from '@/lib/approvals';
 import { METHOD_LABEL, money, moneyShort } from '@/lib/format';
 import type { Dashboard } from '@/lib/types';
+import type { EnquirySummary } from '@/lib/enquiries';
 import { DutyCard } from '@/components/DutyCard';
 import { Text } from '@/components/Text';
 import { Card, ErrorView, Icon, ListRow, Loading, Muted, Screen, StatTile, type IconName } from '@/components/ui';
@@ -131,7 +132,7 @@ export default function Home() {
   );
 }
 
-const KIND_WORD: Record<ApprovalKind, string> = { jobs: 'job requests', claims: 'expenses', leave: 'leave', cash: 'cash' };
+const KIND_WORD: Record<ApprovalKind, string> = { jobs: 'job requests', claims: 'expenses', leave: 'leave', advances: 'salary advances', cash: 'cash' };
 
 /** "Job requests, leave and cash": only the queues this role decides. */
 function approvalWords(kinds: ApprovalKind[]): string {
@@ -142,10 +143,15 @@ function approvalWords(kinds: ApprovalKind[]): string {
 
 function Attention({ d, approvals, canStock }: { d: Dashboard; approvals: number; canStock: boolean }) {
   const kinds = useApprovalKinds();
+  const { can } = useAuth();
+  // People waiting for a call back about an enquiry.
+  const calls = useQuery({ queryKey: ['enquiries', 'summary'], queryFn: () => api.get<Envelope<EnquirySummary>>('/enquiries/summary').then((r) => r.data), enabled: can('enquiries.view') }).data;
+  const toCall = calls ? calls.due_today + calls.overdue : 0;
   const items: { icon: IconName; title: string; detail: string; tone: string; onPress: () => void }[] = [];
   if (d.jobs.overdue) items.push({ icon: 'alarm-outline', title: `${d.jobs.overdue} overdue job${d.jobs.overdue > 1 ? 's' : ''}`, detail: 'Visit date has passed', tone: colors.red, onPress: () => router.push({ pathname: '/jobs', params: { status: 'overdue', at: String(Date.now()) } }) });
   if (d.jobs.unassigned) items.push({ icon: 'person-add-outline', title: `${d.jobs.unassigned} unassigned`, detail: 'Waiting for a technician', tone: colors.amber, onPress: () => router.push({ pathname: '/jobs', params: { status: 'unassigned', at: String(Date.now()) } }) });
   if (approvals) items.push({ icon: 'checkmark-done-outline', title: `${approvals} waiting for approval`, detail: approvalWords(kinds), tone: colors.brand, onPress: () => router.push({ pathname: '/approvals', params: { at: String(Date.now()) } }) });
+  if (toCall) items.push({ icon: 'call-outline', title: `${toCall} enquir${toCall > 1 ? 'ies' : 'y'} to call back`, detail: calls?.overdue ? `${calls.overdue} of them late` : 'Due today', tone: colors.sky, onPress: () => router.push({ pathname: '/enquiries', params: { status: 'due' } }) });
   if (canStock && d.inventory.low_stock_count) items.push({ icon: 'cube-outline', title: `${d.inventory.low_stock_count} item${d.inventory.low_stock_count > 1 ? 's' : ''} low on stock`, detail: 'At or below reorder level', tone: colors.violet, onPress: () => router.push({ pathname: '/stock', params: { low: '1' } }) });
   if (!items.length) {
     return (

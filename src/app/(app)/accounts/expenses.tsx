@@ -12,9 +12,10 @@ import { Chip } from '@/components/pickers';
 import { PeriodChips, ShareBar } from '@/components/accounts/parts';
 import { ExpenseSheet } from '@/components/accounts/EntrySheets';
 import { colors, radius, shadow } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 /** What the business spent: fuel, rent, purchases, approved claims. Tap one to change or delete it. */
-export default function Expenses() {
+function Expenses() {
   const { data: lookups } = useLookups();
   const [period, setPeriod] = useState<PeriodKey>('month');
   const [category, setCategory] = useState(0);
@@ -115,3 +116,5 @@ export default function Expenses() {
     </View>
   );
 }
+
+export default withAbility('expenses.manage', Expenses);

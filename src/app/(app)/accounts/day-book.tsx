@@ -10,9 +10,10 @@ import { Card, Empty, ErrorView, Icon, Loading } from '@/components/ui';
 import { DateField } from '@/components/pickers';
 import { EntryRow, MoneyTile } from '@/components/accounts/parts';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 /** Every rupee that came in or went out on one day, newest first. */
-export default function DayBook() {
+function DayBook() {
   const now = today();
   const [day, setDay] = useState(now);
   const q = useQuery({
@@ -73,3 +74,5 @@ function Step({ icon, label, onPress, disabled }: { icon: 'chevron-back' | 'chev
     </Pressable>
   );
 }
+
+export default withAbility('accounts.view', DayBook);

@@ -3,11 +3,12 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Vie
 import { router, useLocalSearchParams } from 'expo-router';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { api, type Paginated } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useDebounced } from '@/lib/hooks';
 import { date, money, moneyShort } from '@/lib/format';
 import type { Invoice } from '@/lib/types';
 import { Text } from '@/components/Text';
-import { Badge, Empty, ErrorView, Icon, Input, Loading, Muted } from '@/components/ui';
+import { Badge, Button, Empty, ErrorView, Icon, Input, Loading, Muted } from '@/components/ui';
 import { Chip } from '@/components/pickers';
 import { colors, radius, shadow } from '@/components/theme';
 
@@ -22,6 +23,7 @@ const FILTERS = [
 export default function Money() {
   const p = useLocalSearchParams<{ status?: string; credit?: string; at?: string }>();
   const [filter, setFilter] = useState('unpaid,partial');
+  const { can } = useAuth();
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 350);
   useEffect(() => {
@@ -58,6 +60,7 @@ export default function Money() {
             <Total label="Balance due" value={moneyShort(totals.balance)} tone={totals.balance ? colors.red : colors.muted} />
           </View>
         )}
+        {can('billing.walkin') && <Button title="Walk-in bill" icon="add" style={{ marginHorizontal: 16 }} onPress={() => router.push('/bill/new')} />}
         <View style={{ paddingHorizontal: 16 }}>
           <Input value={search} onChangeText={setSearch} placeholder="Invoice no., call ID, customer or phone" autoCorrect={false} style={{ paddingLeft: 40, height: 44 }} />
           <View style={{ position: 'absolute', left: 28, top: 12 }} pointerEvents="none">

@@ -10,10 +10,14 @@ import { queryPersister } from './queryCache';
 import { toast } from '@/components/toast';
 import type { User } from './types';
 
+/** The password was right, and this account also asks for a code. */
+export interface CodeNeeded { method: 'app' | 'email'; sent_to?: string | null }
+
 interface AuthState {
   user: User | null;
   loading: boolean;
-  login: (login: string, password: string, company?: string) => Promise<void>;
+  /** Signed in, or what code is needed to finish. */
+  login: (login: string, password: string, company?: string, code?: string) => Promise<CodeNeeded | void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   /** Whether the signed-in user's role has an ability (same matrix as the API's `can:` checks). */
@@ -114,14 +118,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       refresh,
       can: (ability) => !!user?.abilities.includes(ability),
-      async login(login, password, company) {
-        const res = await api.post<Envelope<{ token: string; user: User }>>('/auth/token', {
+      async login(login, password, company, code) {
+        const res = await api.post<Envelope<{ token: string; user: User; two_factor?: boolean } & Partial<CodeNeeded>>>('/auth/token', {
           login: login.trim(),
           password,
           company: company?.trim() || undefined,
+          two_factor: true,
+          code: code || undefined,
           app: 'manager',
           device_name: `Servon Manager · ${Device.manufacturer ?? ''} ${Device.modelName ?? 'Phone'}`.trim().slice(0, 100),
         });
+        if (res.data.two_factor) return { method: res.data.method ?? 'app', sent_to: res.data.sent_to };
         await setToken(res.data.token);
         apply(res.data.user);
         cacheProfile(res.data.user);

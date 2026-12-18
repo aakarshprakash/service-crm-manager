@@ -185,6 +185,13 @@ export function ymd(d: Date): string {
 }
 
 /** A date only (no time), held as YYYY-MM-DD. */
+/** Android's calendar on its own, for a date shown some other way (e.g. a heading). Returns false where there is none. */
+export function pickDate(value: string, onChange: (v: string) => void, max?: string): boolean {
+  if (Platform.OS !== 'android') return false;
+  DateTimePickerAndroid.open({ value: new Date(`${value}T00:00:00`), mode: 'date', maximumDate: max ? new Date(`${max}T00:00:00`) : undefined, onChange: (e, d) => e.type === 'set' && d && onChange(ymd(d)) });
+  return true;
+}
+
 export function DateField({ label, value, onChange, min, max, error, hint, required, allowClear }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string; error?: string; hint?: string; required?: boolean; allowClear?: boolean }) {
   const [iosOpen, setIosOpen] = useState(false);
   const current = value ? new Date(`${value}T00:00:00`) : max && max < ymd(new Date()) ? new Date(`${max}T00:00:00`) : new Date();
