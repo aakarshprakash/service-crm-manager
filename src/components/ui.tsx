@@ -183,11 +183,13 @@ export function Empty({ icon = 'file-tray-outline', title, message }: { icon?: I
 
 export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const msg = error instanceof ApiError || error instanceof Error ? error.message : 'Something went wrong.';
+  // Not allowed: trying again won't help.
+  const denied = error instanceof ApiError && error.status === 403;
   return (
     <View style={{ alignItems: 'center', padding: 32, gap: 12 }}>
-      <Ionicons name="cloud-offline-outline" size={36} color={colors.faint} />
+      <Ionicons name={denied ? 'lock-closed-outline' : 'cloud-offline-outline'} size={36} color={colors.faint} />
       <Text style={{ color: colors.text, textAlign: 'center' }}>{msg}</Text>
-      {onRetry && <Button title="Try again" variant="secondary" size="sm" onPress={onRetry} />}
+      {onRetry && !denied && <Button title="Try again" variant="secondary" size="sm" onPress={onRetry} />}
     </View>
   );
 }

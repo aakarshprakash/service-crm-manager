@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import { date, label, money } from '@/lib/format';
 import type { Customer, Job } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Badge, Button, Card, ErrorView, Loading, Muted, Screen } from '@/components/ui';
+import { CustomerSheet } from '@/components/CustomerSheets';
 import { colors } from '@/components/theme';
 
 interface CustomerView {
@@ -19,6 +21,7 @@ export default function CustomerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { can } = useAuth();
   const q = useQuery({ queryKey: ['customer', id], queryFn: () => api.get<Envelope<CustomerView>>(`/customers/${id}`).then((r) => r.data) });
+  const [editing, setEditing] = useState(false);
   if (q.isLoading) return <Loading />;
   const c = q.data?.customer;
   if (!c || !q.data) return <ErrorView error={q.error} onRetry={q.refetch} />;
@@ -28,11 +31,21 @@ export default function CustomerDetail() {
       <Stack.Screen options={{ title: c.name }} />
       <Screen refreshing={q.isRefetching} onRefresh={q.refetch}>
         <Card>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>{c.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: colors.text }}>{c.name}</Text>
+            {can('customers.manage') && <Button title="Edit" icon="create-outline" variant="secondary" size="sm" onPress={() => setEditing(true)} />}
+          </View>
           <Muted>
-            {[c.phone, c.alt_phone, c.email].filter(Boolean).join(' · ')}
+            {[c.phone, c.email].filter(Boolean).join(' · ')}
             {c.crm_id ? ` · CRM ${c.crm_id}` : ''}
           </Muted>
+          {!!c.alt_phone && (
+            <Pressable onPress={() => Linking.openURL(`tel:${c.alt_phone}`)} hitSlop={6} accessibilityRole="button" style={{ marginTop: 2 }}>
+              <Muted>
+                {c.alt_phone} <Text style={{ color: colors.brand, fontWeight: '600' }}>Call other number</Text>
+              </Muted>
+            </Pressable>
+          )}
           {address ? <Text style={{ color: colors.text, marginTop: 4 }}>{address}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             <Button title="Call" icon="call-outline" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${c.phone}`)} />
@@ -47,6 +60,12 @@ export default function CustomerDetail() {
             />
             {can('jobs.manage') && <Button title="New job" icon="add" size="sm" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/job/new', params: { customer_id: String(c.id) } })} />}
           </View>
+          {(can('estimates.manage') || can('billing.walkin')) && (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              {can('estimates.manage') && <Button title="New estimate" icon="document-text-outline" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/estimate/form', params: { customer: String(c.id) } })} />}
+              {can('billing.walkin') && <Button title="New bill" icon="receipt-outline" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/bill/new', params: { customer: String(c.id), name: c.name, phone: c.phone } })} />}
+            </View>
+          )}
         </Card>
 
         {q.data.outstanding > 0 && (
@@ -96,6 +115,7 @@ export default function CustomerDetail() {
           )}
         </Card>
       </Screen>
+      {editing && <CustomerSheet customer={c} onClose={() => setEditing(false)} />}
     </>
   );
 }

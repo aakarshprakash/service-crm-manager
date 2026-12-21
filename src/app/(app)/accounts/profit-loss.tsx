@@ -9,9 +9,10 @@ import { Text } from '@/components/Text';
 import { Card, ErrorView, Loading, Muted, Screen } from '@/components/ui';
 import { PeriodChips } from '@/components/accounts/parts';
 import { colors } from '@/components/theme';
+import { withAbility } from '@/components/NoAccess';
 
 /** Everything received against everything spent, beside the period just before. */
-export default function ProfitLoss() {
+function ProfitLoss() {
   const [period, setPeriod] = useState<PeriodKey>('month');
   const range = periodRange(period);
   const q = useQuery({
@@ -96,3 +97,5 @@ function Total({ label, cur, prev }: { label: string; cur: number; prev: number 
     </View>
   );
 }
+
+export default withAbility('accounts.view', ProfitLoss);

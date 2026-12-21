@@ -7,12 +7,13 @@ import { date, hours, money, monthName, num, today } from '@/lib/format';
 import type { AttendanceDay, AttendanceSummary, LeaveBalance, LeaveRequest, Payslip } from '@/lib/types';
 import { DutyCard } from '@/components/DutyCard';
 import { DateField, PickerField, SelectSheet } from '@/components/pickers';
+import { MyAdvances } from '@/components/SalaryAdvance';
 import { Text } from '@/components/Text';
 import { toast } from '@/components/toast';
 import { Badge, Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Screen, Sheet } from '@/components/ui';
 import { colors, dayTone, radius } from '@/components/theme';
 
-/** Self service for every staff member, as on the web's "My HR" page: punch, attendance, leave and payslips. */
+/** Self service for every staff member, as on the web's "My HR" page: punch, attendance, leave, payslips and salary advance. */
 export default function Me() {
   return (
     <Screen>
@@ -20,6 +21,7 @@ export default function Me() {
       <MyAttendance />
       <MyLeave />
       <MyPayslips />
+      <MyAdvances />
     </Screen>
   );
 }

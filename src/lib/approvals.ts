@@ -3,7 +3,7 @@ import { api, type Paginated } from './api';
 import { useAuth } from './auth';
 import type { Job } from './types';
 
-export type ApprovalKind = 'jobs' | 'claims' | 'leave' | 'cash';
+export type ApprovalKind = 'jobs' | 'claims' | 'leave' | 'advances' | 'cash';
 
 /** Which approval queues this role works on (same abilities the API checks). */
 export function useApprovalKinds(): ApprovalKind[] {
@@ -12,6 +12,7 @@ export function useApprovalKinds(): ApprovalKind[] {
     (can('jobs.approve_cancel') || can('jobs.approve_resume')) && 'jobs',
     can('expenses.manage') && 'claims',
     can('leave.approve') && 'leave',
+    can('payroll.manage') && 'advances',
     can('cash.verify') && 'cash',
   ].filter(Boolean) as ApprovalKind[];
 }
@@ -39,6 +40,8 @@ const COUNT: Record<ApprovalKind, { key: unknown[]; fetch: () => Promise<number>
   jobs: { key: JOB_REQUESTS_KEY, fetch: () => fetchJobRequests().then((r) => r.length) },
   claims: { key: ['expense-claims', 'count'], fetch: () => api.get<Paginated<unknown>>('/expense-claims', { status: 'pending', per_page: 1 }).then((r) => Number(r.meta.pending_count ?? r.meta.total ?? 0)) },
   leave: { key: ['hr-leave', 'count'], fetch: () => api.get<Paginated<unknown>>('/hr/leave-requests', { status: 'pending', per_page: 1 }).then((r) => Number(r.meta.pending ?? r.meta.total ?? 0)) },
+  // A request to decide, or an approved one that still has to be paid out.
+  advances: { key: ['salary-advances', 'count'], fetch: () => api.get<Paginated<unknown>>('/hr/salary-advances', { status: 'requested,approved', per_page: 1 }).then((r) => Number(r.meta.total ?? 0)) },
   cash: { key: ['cash-closes', 'count'], fetch: () => api.get<Paginated<unknown>>('/accounts/cash-close', { status: 'submitted', per_page: 1 }).then((r) => Number(r.meta.total ?? 0)) },
 };
 
