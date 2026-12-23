@@ -24,6 +24,7 @@ export default function Home() {
     queryKey: ['dashboard'],
     queryFn: () => api.get<Envelope<Dashboard>>('/dashboard').then((r) => r.data),
     refetchInterval: 120_000,
+    enabled: can('dashboard.view'), // Staff only see their own duty card
   });
   const d = q.data;
   const s = d?.jobs.by_status;
@@ -31,7 +32,7 @@ export default function Home() {
   const jobs = (params: Record<string, string>) => router.push({ pathname: '/jobs', params: { ...params, at: String(Date.now()) } });
 
   return (
-    <Screen refreshing={q.isRefetching} onRefresh={q.refetch}>
+    <Screen refreshing={q.isRefetching} onRefresh={can('dashboard.view') ? q.refetch : undefined}>
       <View style={{ gap: 2 }}>
         <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text }}>
           {greeting()}, {user?.name.split(' ')[0]}

@@ -53,7 +53,7 @@ export default function More() {
     {
       title: 'Staff and parts',
       links: [
-        { icon: 'id-card-outline', title: 'Team today', detail: can('hr.view') ? 'Attendance and who is on duty' : 'Technicians on duty', to: '/team', tone: colors.green },
+        (can('hr.view') || can('users.options')) && { icon: 'id-card-outline', title: 'Team today', detail: can('hr.view') ? 'Attendance and who is on duty' : 'Technicians on duty', to: '/team', tone: colors.green },
         can('payroll.manage') && { icon: 'person-outline', title: 'Employees', detail: 'Salary, bank details, joining and leaving', to: '/hr/employees' },
         can('inventory.view') && { icon: 'cube-outline', title: 'Stock', detail: can('inventory.manage') ? 'Add parts, give to technicians, low stock' : 'Parts on hand and low stock', to: '/stock', tone: colors.violet },
         can('assets.view') && { icon: 'hammer-outline', title: 'Tools and devices', detail: 'Which technician has what', to: '/assets', tone: colors.sky },

@@ -68,7 +68,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', headerTitle: () => <Brand />, tabBarIcon: icon('grid-outline', 'grid') }} />
-      <Tabs.Screen name="jobs" options={{ title: 'Jobs', tabBarIcon: icon('clipboard-outline', 'clipboard') }} />
+      <Tabs.Screen name="jobs" options={{ title: 'Jobs', href: can('jobs.view') ? undefined : null, tabBarIcon: icon('clipboard-outline', 'clipboard') }} />
       <Tabs.Screen
         name="approvals"
         options={{

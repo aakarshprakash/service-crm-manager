@@ -24,7 +24,7 @@ export interface User {
   name: string;
   email: string | null;
   phone: string | null;
-  role: 'admin' | 'coordinator' | 'accountant' | 'head_engineer' | 'hr_executive' | 'store_keeper' | 'service_tracker' | 'technician';
+  role: 'admin' | 'coordinator' | 'accountant' | 'head_engineer' | 'hr_executive' | 'store_keeper' | 'service_tracker' | 'staff' | 'technician';
   role_label: string;
   branch_id: number | null;
   punch_status: 'in' | 'out';
