@@ -9,7 +9,7 @@ import type { Dashboard } from '@/lib/types';
 import type { EnquirySummary } from '@/lib/enquiries';
 import { DutyCard } from '@/components/DutyCard';
 import { Text } from '@/components/Text';
-import { Card, ErrorView, Icon, ListRow, Loading, Muted, Screen, StatTile, type IconName } from '@/components/ui';
+import { Button, Card, ErrorView, Icon, ListRow, Loading, Muted, Screen, StatTile, type IconName } from '@/components/ui';
 import { colors, radius } from '@/components/theme';
 
 function greeting() {
@@ -43,6 +43,14 @@ export default function Home() {
       </View>
 
       {can('punch') && <DutyCard link={can('self.service')} />}
+
+      {/* Every role can claim an expense and ask for an advance: both live on the Me screen. */}
+      {can('self.service') && (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button title="Add expense" icon="receipt-outline" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/me')} />
+          <Button title="Salary advance" icon="cash-outline" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/me')} />
+        </View>
+      )}
 
       {can('jobs.manage') && (
         <Pressable

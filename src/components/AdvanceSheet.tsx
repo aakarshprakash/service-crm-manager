@@ -6,7 +6,7 @@ import { money, monthName, toMajor, toMinor, today } from '@/lib/format';
 import { months } from '@/lib/hr';
 import type { Named, SalaryAdvance } from '@/lib/types';
 import { PickerField, SelectSheet } from '@/components/pickers';
-import { MoneyFields, moneyForm } from '@/components/MoneyFields';
+import { MoneyFields, moneyForm, type MoneyForm } from '@/components/MoneyFields';
 import { Text } from '@/components/Text';
 import { Button, Field, Input, Muted, Sheet } from '@/components/ui';
 import { colors } from '@/components/theme';
@@ -59,24 +59,31 @@ function PlanFields({ plan, onChange, salary, error }: { plan: Plan; onChange: (
   );
 }
 
+/** Approving (or adding) pays it out today: how it was paid, for the register. */
+const paidToday = (f: MoneyForm) => ({ payment_method: f.method, reference_no: f.method === 'cash' ? null : f.reference.trim() || null });
+const PAID_NOTE = 'It is paid out today and shows in today’s expenses.';
+
 function Approve({ advance: a, onClose }: Props) {
   const [plan, setPlan] = useState<Plan>({ amount: toMajor(a.requested_amount), months: a.months, from: today().slice(0, 7) });
   const [note, setNote] = useState('');
+  const [pay, setPay] = useState(moneyForm());
   const amount = toMinor(plan.amount);
-  const m = useApiMutation(() => api.patch(`/hr/salary-advances/${a.id}`, { status: 'approved', amount, months: plan.months, recover_from: plan.from, note: note.trim() || null }), {
+  const m = useApiMutation(() => api.patch(`/hr/salary-advances/${a.id}`, { status: 'approved', amount, months: plan.months, recover_from: plan.from, note: note.trim() || null, ...paidToday(pay) }), {
     invalidate: ADVANCE_KEYS,
     toastValidation: false,
     onSuccess: onClose,
   });
   const e = (n: string) => fieldError(m.error, n);
   return (
-    <Sheet open onClose={onClose} title={`Approve ${firstName(a)}’s advance`} footer={<Button title="Approve" variant="success" loading={m.isPending} disabled={!amount} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
+    <Sheet open onClose={onClose} title={`Approve ${firstName(a)}’s advance`} footer={<Button title="Approve and pay" variant="success" loading={m.isPending} disabled={!amount} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
       <Muted>
         Asked for {money(a.requested_amount)}
         {a.reason ? `: “${a.reason}”` : ''}
         {a.monthly_salary ? `. Monthly salary ${money(a.monthly_salary)}` : ''}
       </Muted>
       <PlanFields plan={plan} onChange={setPlan} salary={a.monthly_salary} error={e} />
+      <MoneyFields form={pay} onChange={setPay} amount={false} day={false} errors={{ method: e('payment_method'), reference: e('reference_no') }} />
+      <Muted style={{ fontSize: 12 }}>{PAID_NOTE}</Muted>
       <Field label="Note to the employee" error={e('note') ?? e('status')}>
         <Input value={note} onChangeText={setNote} multiline maxLength={300} />
       </Field>
@@ -84,26 +91,28 @@ function Approve({ advance: a, onClose }: Props) {
   );
 }
 
-/** An advance the office gives without a request: agreed at once, then paid like any other. */
+/** An advance the office gives without a request: agreed and paid out at once. */
 export function NewAdvanceSheet({ employee, salary, onClose }: { employee?: Named; salary?: number; onClose: () => void }) {
   const staff = useStaffOptions();
   const [who, setWho] = useState<Named | null>(employee ?? null);
   const [picking, setPicking] = useState(false);
   const [plan, setPlan] = useState<Plan>({ amount: '', months: 1, from: today().slice(0, 7) });
   const [reason, setReason] = useState('');
+  const [pay, setPay] = useState(moneyForm());
   const amount = toMinor(plan.amount);
-  const m = useApiMutation(() => api.post('/hr/salary-advances', { user_id: who?.id, amount, months: plan.months, recover_from: plan.from, reason: reason.trim() || null }), {
+  const m = useApiMutation(() => api.post('/hr/salary-advances', { user_id: who?.id, amount, months: plan.months, recover_from: plan.from, reason: reason.trim() || null, ...paidToday(pay) }), {
     invalidate: ADVANCE_KEYS,
     toastValidation: false,
     onSuccess: onClose,
   });
   const e = (n: string) => fieldError(m.error, n);
   return (
-    <Sheet open onClose={onClose} title={employee ? `Advance for ${employee.name}` : 'New salary advance'} footer={<Button title="Add advance" loading={m.isPending} disabled={!who || !amount} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
-      <Muted>Salary given before payday. It comes off the next salaries by itself.</Muted>
+    <Sheet open onClose={onClose} title={employee ? `Advance for ${employee.name}` : 'New salary advance'} footer={<Button title="Add and pay" loading={m.isPending} disabled={!who || !amount} onPress={() => m.mutate(undefined)} style={{ flex: 1 }} />}>
+      <Muted>Salary given before payday. {PAID_NOTE} It comes off the next salaries by itself.</Muted>
       {!employee && <PickerField label="Employee" required value={who?.name} placeholder="Choose" onPress={() => setPicking(true)} error={e('user_id')} />}
       {!!employee && !!e('user_id') && <Text style={{ color: colors.red, fontSize: 13 }}>{e('user_id')}</Text>}
       <PlanFields plan={plan} onChange={setPlan} salary={salary} error={e} />
+      <MoneyFields form={pay} onChange={setPay} amount={false} day={false} errors={{ method: e('payment_method') ?? e('status'), reference: e('reference_no') }} />
       <Field label="What it is for" error={e('reason')}>
         <Input value={reason} onChangeText={setReason} maxLength={300} placeholder="e.g. School fees" />
       </Field>

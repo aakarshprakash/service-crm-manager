@@ -14,6 +14,7 @@ const isOverdue = (p: JobPart) => !!p.expected_on && p.status !== 'received' && 
 
 const asForm = (p?: JobPart) => ({
   part_name: p?.part_name ?? '',
+  part_code: p?.part_code ?? '',
   status: p?.status ?? ('to_order' as JobPart['status']),
   coverage: (p?.coverage ?? '') as NonNullable<JobPart['coverage']> | '',
   cost: p?.cost != null ? String(p.cost / 100) : '',
@@ -42,6 +43,7 @@ function body(f: PartForm) {
   const text = (v: string) => v.trim() || null;
   return {
     part_name: f.part_name.trim(),
+    part_code: text(f.part_code),
     status: f.status,
     coverage: f.coverage || null,
     cost: f.cost.trim() === '' ? null : toMinor(f.cost),
@@ -85,6 +87,7 @@ export function JobParts({ job, canManage }: { job: Job; canManage: boolean }) {
             <View key={p.id} style={{ gap: 4, paddingTop: i ? 14 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                 <Text style={[{ fontWeight: '600', color: colors.text, flexShrink: 1 }, isClosedPart(p) && { color: colors.muted, textDecorationLine: 'line-through' }]}>{p.part_name}</Text>
+                {!!p.part_code && <Text style={{ fontSize: 12, color: colors.muted, fontFamily: 'monospace' }}>{p.part_code}</Text>}
                 <Badge text={PART_STATUS[p.status]?.label ?? p.status} tone={PART_STATUS[p.status]?.tone ?? 'grey'} raw />
                 {!!p.coverage && <Badge text={PART_COVERAGE[p.coverage]} tone={p.coverage === 'warranty' ? 'green' : 'amber'} raw />}
                 {isOverdue(p) && <Badge text="Overdue" tone="red" raw />}
@@ -160,6 +163,9 @@ function PartSheet({ job, part, arriving, onClose }: { job: Job; part?: JobPart;
       </Muted>
       <Field label="Part name" required error={err('part_name')}>
         <Input value={form.part_name} onChangeText={(v) => set('part_name', v)} maxLength={150} placeholder="e.g. PCB, fan motor, compressor 1.5 ton" autoFocus={!arriving && !part} invalid={!!err('part_name')} />
+      </Field>
+      <Field label="Part code (optional)" error={err('part_code')} hint="The job can be found by it in Jobs search.">
+        <Input value={form.part_code} onChangeText={(v) => set('part_code', v)} maxLength={60} placeholder="e.g. LW-PCB-1200" autoCapitalize="characters" autoCorrect={false} invalid={!!err('part_code')} />
       </Field>
       <Field label="Status" error={err('status')}>
         <Segmented

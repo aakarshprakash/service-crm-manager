@@ -14,11 +14,13 @@ export const moneyForm = (over: Partial<MoneyForm> = {}): MoneyForm => ({ amount
 const METHODS: BookMethod[] = ['cash', 'upi', 'bank_transfer', 'cheque'];
 
 /** How much, how and when: the same questions whenever money is given or taken back. `amount` off when it is fixed. */
-export function MoneyFields({ form, onChange, errors, amount = true, dayLabel = 'Date', methodLabel = 'Paid by', reference = true }: {
+export function MoneyFields({ form, onChange, errors, amount = true, day = true, dayLabel = 'Date', methodLabel = 'Paid by', reference = true }: {
   form: MoneyForm;
   onChange: (f: MoneyForm) => void;
   errors: { amount?: string; day?: string; method?: string; reference?: string };
   amount?: boolean;
+  /** Off when it is always today. */
+  day?: boolean;
   dayLabel?: string;
   methodLabel?: string;
   /** Off where the API keeps no reference number. */
@@ -34,7 +36,7 @@ export function MoneyFields({ form, onChange, errors, amount = true, dayLabel = 
       <Field label={methodLabel} required error={errors.method}>
         <Segmented columns={2} value={form.method} onChange={(method) => onChange({ ...form, method })} options={METHODS.map((v) => ({ value: v, label: METHOD_LABEL[v] ?? v }))} />
       </Field>
-      <DateField label={dayLabel} required value={form.day} max={today()} onChange={(day) => onChange({ ...form, day })} error={errors.day} />
+      {day && <DateField label={dayLabel} required value={form.day} max={today()} onChange={(day) => onChange({ ...form, day })} error={errors.day} />}
       {reference && form.method !== 'cash' && (
         <Field label={form.method === 'cheque' ? 'Cheque number' : 'Reference number'} error={errors.reference}>
           <Input value={form.reference} onChangeText={(reference) => onChange({ ...form, reference })} maxLength={100} autoCapitalize="characters" />

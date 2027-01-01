@@ -25,6 +25,8 @@ export default function Approvals() {
   const p = useLocalSearchParams<{ tab?: string; at?: string }>();
   const [kind, setKind] = useState<ApprovalKind>(kinds[0] ?? 'claims');
   const [done, setDone] = useState(false);
+  // Cash closes open on Today: today's handovers plus older ones still waiting, as on the web.
+  const [cashToday, setCashToday] = useState(true);
 
   useEffect(() => {
     if (p.tab && kinds.includes(p.tab as ApprovalKind)) setKind(p.tab as ApprovalKind);
@@ -42,7 +44,8 @@ export default function Approvals() {
         )}
         {kind !== 'jobs' && (
         <View style={{ flexDirection: 'row', gap: 6, paddingBottom: 4 }}>
-          <Chip label="Waiting" on={!done} onPress={() => setDone(false)} count={counts[kind]} />
+          {kind === 'cash' && <Chip label="Today" on={!done && cashToday} onPress={() => { setDone(false); setCashToday(true); }} />}
+          <Chip label="Waiting" on={!done && (kind !== 'cash' || !cashToday)} onPress={() => { setDone(false); setCashToday(false); }} count={counts[kind]} />
           <Chip label="Decided" on={done} onPress={() => setDone(true)} />
         </View>
         )}
@@ -51,7 +54,7 @@ export default function Approvals() {
       {kind === 'claims' && <Claims done={done} />}
       {kind === 'leave' && <Leave done={done} />}
       {kind === 'advances' && <Advances done={done} />}
-      {kind === 'cash' && <Cash done={done} />}
+      {kind === 'cash' && <Cash done={done} today={cashToday} />}
     </View>
   );
 }
@@ -242,12 +245,12 @@ function Advances({ done }: { done: boolean }) {
 
 /* ---------------- Cash close ---------------- */
 
-function Cash({ done }: { done: boolean }) {
-  const q = usePaged<CashClose>('cash-closes', '/accounts/cash-close', { status: done ? 'verified,closed' : 'submitted' });
+function Cash({ done, today }: { done: boolean; today: boolean }) {
+  const q = usePaged<CashClose>('cash-closes', '/accounts/cash-close', { status: done ? 'verified,closed' : today ? 'today' : 'submitted' });
   return (
     <List
       q={q}
-      empty={done ? 'No verified closes yet' : 'No cash closes to verify'}
+      empty={done ? 'No verified closes yet' : today ? 'Nothing handed over today' : 'No cash closes to verify'}
       render={(c) => {
         // Below zero the office owes them, so there is nothing to hand over: that is not a difference.
         const due = Math.max(0, c.expected_in_hand);
