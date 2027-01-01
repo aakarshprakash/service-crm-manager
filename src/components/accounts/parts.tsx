@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { METHOD_LABEL, money } from '@/lib/format';
-import { localStamp, PERIODS, type PeriodKey } from '@/lib/accounts';
+import { localStamp, periodOptions, type PeriodKey } from '@/lib/accounts';
+import { useBookYears } from '@/lib/hooks';
 import type { DayBookRow } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Icon } from '@/components/ui';
@@ -10,9 +11,10 @@ import { colors, radius } from '@/components/theme';
 
 /** Period chips in a scrolling row. */
 export function PeriodChips({ value, onChange, keys }: { value: PeriodKey; onChange: (k: PeriodKey) => void; keys?: PeriodKey[] }) {
+  const years = useBookYears();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}>
-      {PERIODS.filter((p) => !keys || keys.includes(p.key)).map((p) => (
+      {periodOptions(years, keys).map((p) => (
         <Chip key={p.key} label={p.label} on={value === p.key} onPress={() => onChange(p.key)} />
       ))}
     </ScrollView>
