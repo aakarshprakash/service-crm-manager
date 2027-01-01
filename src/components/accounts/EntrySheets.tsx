@@ -11,7 +11,7 @@ import { DateField, PickerField, SelectSheet } from '@/components/pickers';
 /** Everything an expense or income shows up in. */
 const BOOK_KEYS = [['expenses'], ['incomes'], ['books'], ['dashboard'], ['tech-money']];
 
-/** Not a real category: it puts the money in a technician's office wallet. It is an expense only once they spend it. */
+/** Not a real category: it puts the money in a technician's office wallet. The day book pays it now; expense reports count what they spend. */
 const WALLET_ADVANCE = -1;
 
 /** Category list, keeping a switched-off category selectable on an old entry. */
@@ -132,7 +132,7 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
         error={e('expense_category_id')}
         hint={
           toWallet
-            ? 'Their expenses are paid from this first. It counts as an expense when they spend it, and is not part of what they hand over.'
+            ? 'Shows as paid in the day book today. Their expenses are paid from it first and are not paid again. Not part of what they hand over.'
             : categories.length
               ? undefined
               : 'No expense categories yet. Add them on the web: Settings → Master data.'
