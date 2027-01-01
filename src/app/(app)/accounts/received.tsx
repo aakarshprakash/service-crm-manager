@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { api, type Paginated } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useDebounced } from '@/lib/hooks';
+import { useBookYears, useDebounced } from '@/lib/hooks';
 import { date, dateTime, METHOD_LABEL, money } from '@/lib/format';
 import { periodRange, rangeText, type PeriodKey } from '@/lib/accounts';
 import type { Income, Receipt } from '@/lib/types';
@@ -37,7 +37,7 @@ function Received() {
   const [method, setMethod] = useState('');
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 350);
-  const range = periodRange(period);
+  const range = periodRange(period, useBookYears());
 
   return (
     <View style={{ flex: 1 }}>

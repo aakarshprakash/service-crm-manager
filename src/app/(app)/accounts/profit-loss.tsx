@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api, type Envelope } from '@/lib/api';
 import { money } from '@/lib/format';
 import { periodRange, rangeText, type PeriodKey } from '@/lib/accounts';
+import { useBookYears } from '@/lib/hooks';
 import type { PlLine, ProfitLoss as Statement } from '@/lib/types';
 import { Text } from '@/components/Text';
 import { Card, ErrorView, Loading, Muted, Screen } from '@/components/ui';
@@ -14,7 +15,7 @@ import { withAbility } from '@/components/NoAccess';
 /** Everything received against everything spent, beside the period just before. */
 function ProfitLoss() {
   const [period, setPeriod] = useState<PeriodKey>('month');
-  const range = periodRange(period);
+  const range = periodRange(period, useBookYears());
   const q = useQuery({
     queryKey: ['books', 'pl', range.from, range.to],
     queryFn: () => api.get<Envelope<Statement>>('/books/profit-loss', range).then((r) => r.data),

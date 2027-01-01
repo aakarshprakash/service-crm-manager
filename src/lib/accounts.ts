@@ -1,7 +1,10 @@
 import { date, today } from './format';
 
-/** Periods the Accounts screens offer, as the web's period filter does. */
-export type PeriodKey = 'today' | 'month' | 'last_month' | 'days30' | 'fy';
+/** Periods the Accounts screens offer, as the web's period filter does. `fy:` and its first day is an earlier financial year. */
+export type PeriodKey = 'today' | 'month' | 'last_month' | 'days30' | 'fy' | `fy:${string}`;
+
+/** A financial year of the company, as the server splits them (the start month is a company setting). */
+export type BookYear = { label: string; from: string; to: string; current: boolean };
 
 export const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -20,8 +23,15 @@ export function addDays(ymd: string, days: number): string {
   return iso(new Date(Date.UTC(y, m - 1, d + days)));
 }
 
-/** From and to (YYYY-MM-DD, the company's days) for a period, ending today. */
-export function periodRange(key: PeriodKey, base = today()): { from: string; to: string } {
+/** The period chips to offer: financial years only once the company's own are known, newest first. */
+export function periodOptions(years: BookYear[], keys?: PeriodKey[]): { key: PeriodKey; label: string }[] {
+  const fixed = PERIODS.filter((p) => (!keys || keys.includes(p.key)) && (p.key !== 'fy' || years.some((y) => y.current)));
+  const earlier = !keys || keys.includes('fy') ? years.filter((y) => !y.current) : [];
+  return [...fixed, ...earlier.map((y) => ({ key: `fy:${y.from}` as const, label: `FY ${y.label}` }))];
+}
+
+/** From and to (YYYY-MM-DD, the company's days) for a period. All but last month and earlier financial years end today. */
+export function periodRange(key: PeriodKey, years: BookYear[] = [], base = today()): { from: string; to: string } {
   const [y, m] = base.split('-').map(Number) as [number, number];
   switch (key) {
     case 'today':
@@ -32,10 +42,10 @@ export function periodRange(key: PeriodKey, base = today()): { from: string; to:
       return { from: iso(new Date(Date.UTC(y, m - 2, 1))), to: iso(new Date(Date.UTC(y, m - 1, 0))) };
     case 'days30':
       return { from: addDays(base, -29), to: base };
-    case 'fy': {
-      // Indian financial year: 1 April to 31 March.
-      const start = m >= 4 ? y : y - 1;
-      return { from: `${start}-04-01`, to: base };
+    default: {
+      const year = years.find((x) => (key === 'fy' ? x.current : key === `fy:${x.from}`));
+      if (!year) return periodRange('month', years, base);
+      return { from: year.from, to: year.current ? base : year.to };
     }
   }
 }

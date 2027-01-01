@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { api, type Paginated } from '@/lib/api';
-import { useDebounced, useLookups } from '@/lib/hooks';
+import { useBookYears, useDebounced, useLookups } from '@/lib/hooks';
 import { date, METHOD_LABEL, money } from '@/lib/format';
 import { periodRange, rangeText, type PeriodKey } from '@/lib/accounts';
 import type { Expense } from '@/lib/types';
@@ -22,7 +22,7 @@ function Expenses() {
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim(), 350);
   const [editing, setEditing] = useState<Expense | 'new' | null>(null);
-  const range = periodRange(period);
+  const range = periodRange(period, useBookYears());
   const params = useMemo(() => ({ from: range.from, to: range.to, category_id: category ? String(category) : '', search: term }), [range.from, range.to, category, term]);
 
   const list = useInfiniteQuery({

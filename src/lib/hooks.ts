@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api, ApiError, type Envelope } from './api';
 import { toast } from '@/components/toast';
+import { useAuth } from './auth';
+import type { BookYear } from './accounts';
 import type { Lookups, StaffOption } from './types';
 
 /** Dropdown data (branches, complaint types, service locations), cached 10 minutes. */
@@ -12,6 +14,20 @@ export function useLookups() {
     staleTime: 10 * 60_000,
   });
 }
+
+/** The company's financial years, newest first. Empty for staff who can't see the accounts. */
+export function useBookYears(): BookYear[] {
+  const { can } = useAuth();
+  const q = useQuery({
+    queryKey: ['books', 'years'],
+    queryFn: () => api.get<Envelope<{ years: BookYear[] }>>('/books/years').then((r) => r.data.years),
+    enabled: can('accounts.view'),
+    staleTime: 10 * 60_000,
+  });
+  return q.data ?? NO_YEARS;
+}
+
+const NO_YEARS: BookYear[] = [];
 
 /** Mutation with a success toast and an error toast (field errors are shown inline instead). */
 export function useApiMutation<TVars, TResult = unknown>(
