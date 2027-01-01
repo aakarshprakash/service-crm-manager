@@ -62,7 +62,7 @@ export default function More() {
     {
       title: 'You',
       links: [
-        can('self.service') && { icon: 'calendar-outline', title: 'My attendance & pay', detail: 'Punch in, leave, payslips and salary advance', to: '/me', tone: colors.sky },
+        can('self.service') && { icon: 'calendar-outline', title: 'My expenses, advance & pay', detail: 'Add an expense, ask for an advance, leave, payslips', to: '/me', tone: colors.sky },
         { icon: 'notifications-outline', title: 'Notifications', detail: 'Alerts sent to you', to: '/notifications', tone: colors.amber },
       ],
     },

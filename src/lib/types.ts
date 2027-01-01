@@ -176,6 +176,8 @@ export interface Invoice {
 export interface JobPart {
   id: number;
   part_name: string;
+  /** Maker's or supplier's code; jobs can be searched by it. Missing from servers before Jan 2027. */
+  part_code?: string | null;
   status: 'to_order' | 'ordered' | 'reordered' | 'partly_received' | 'received' | 'returned' | 'cancelled';
   /** Whether the part is covered by warranty; null = not said. Missing from servers before Dec 2026. */
   coverage?: 'warranty' | 'non_warranty' | null;

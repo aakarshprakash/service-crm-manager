@@ -8,20 +8,22 @@ import type { AttendanceDay, AttendanceSummary, LeaveBalance, LeaveRequest, Pays
 import { DutyCard } from '@/components/DutyCard';
 import { DateField, PickerField, SelectSheet } from '@/components/pickers';
 import { MyAdvances } from '@/components/SalaryAdvance';
+import { MyExpenses } from '@/components/MyExpenses';
 import { Text } from '@/components/Text';
 import { toast } from '@/components/toast';
 import { Badge, Button, Card, ErrorView, Field, Icon, Input, Loading, Muted, Screen, Sheet } from '@/components/ui';
 import { colors, dayTone, radius } from '@/components/theme';
 
-/** Self service for every staff member, as on the web's "My HR" page: punch, attendance, leave, payslips and salary advance. */
+/** Self service for every staff member, as on the web's "My HR" page: punch, expenses, salary advance, attendance, leave and payslips. */
 export default function Me() {
   return (
     <Screen>
       <DutyCard />
+      <MyExpenses />
+      <MyAdvances />
       <MyAttendance />
       <MyLeave />
       <MyPayslips />
-      <MyAdvances />
     </Screen>
   );
 }

@@ -120,7 +120,7 @@ export default function Jobs() {
       <View style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: colors.border, paddingTop: 10, gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16 }}>
           <View style={{ flex: 1 }}>
-            <Input value={search} onChangeText={setSearch} placeholder="Job no., ext. ID, phone, name, serial" autoCorrect={false} returnKeyType="search" style={{ paddingLeft: 40, height: 44 }} />
+            <Input value={search} onChangeText={setSearch} placeholder="Job no., phone, name, serial, part code" autoCorrect={false} returnKeyType="search" style={{ paddingLeft: 40, height: 44 }} />
             <View style={{ position: 'absolute', left: 12, top: 12 }} pointerEvents="none">
               <Icon name="search" size={19} color={colors.faint} />
             </View>
